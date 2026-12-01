@@ -31,7 +31,7 @@ export function montar(p = {}) {
           <div style="width:${pct}%;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),${cor});box-shadow:0 0 20px rgba(var(--cyan-rgb),.5);transform-origin:left center" data-at="${(at + 0.1).toFixed(2)}" data-anim="growX" data-dur="0.9"></div>
         </div>
         <div style="width:130px;flex:0 0 auto;text-align:right;font-family:var(--mono);font-weight:600;font-size:30px;color:${cor}" data-at="${(at + 0.1).toFixed(2)}" data-anim="count" data-to="${valor}" data-dur="0.9">0</div>
-        <div data-layout-ignore style="width:20px;flex:0 0 auto;font-family:var(--mono);font-size:24px;color:var(--ink-dim)">${sufixo}</div>
+        <div style="width:24px;flex:0 0 auto;font-family:var(--mono);font-size:24px;color:var(--ink-dim)">${sufixo}</div>
       </div>`,
     ),
   };

@@ -87,9 +87,10 @@ export function montar(p = {}) {
   const qPulso1 = num(t.pulso1);
   const qPulso2 = num(t.pulso2);
 
+  const vertical = p.formato === "9:16";
   const [l1, l2] = cortarNome(titulo);
 
-  const corpo = `<div class="fm">
+  const corpo = `<div class="fm${vertical ? " fm-vertical" : ""}">
       <div class="fm-luz"></div>
 
       <div class="fm-esq">
@@ -136,8 +137,8 @@ export function montar(p = {}) {
         <div class="fm-slot" ${at(qSlot)} data-anim="riseSlow" data-dur="0.9">
           <div class="fm-slot-topo">
             <span class="fm-bola"></span><span class="fm-bola"></span><span class="fm-bola"></span>
-            <span class="fm-slot-rot" data-layout-ignore>${rec.rotulo}</span>
-            <span class="fm-slot-nota" data-layout-ignore>${rec.nota}</span>
+            <span class="fm-slot-rot">${rec.rotulo}</span>
+            <span class="fm-slot-nota">${rec.nota}</span>
           </div>
           <div class="fm-slot-corpo">
             <div class="fm-arte">
@@ -188,9 +189,6 @@ export function montar(p = {}) {
       box-shadow:0 18px 44px rgba(0,170,220,.42),inset 0 2px 0 rgba(255,255,255,.65)}
     .fm-yt{display:grid;place-items:center;width:62px;height:62px;border-radius:20px;background:#052042}
     .fm-yt svg{width:34px;height:34px;fill:#7fe9ff}
-    /* o eco não escala: ele difunde. Uma sombra sem deslocamento espalha o
-       mesmo tanto em todas as direções, então o halo fica concêntrico em
-       qualquer formato de pílula (com scale, a lateral abria 60 px e o topo 9). */
     .fm-onda{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:999px;
       pointer-events:none}
 
@@ -210,8 +208,6 @@ export function montar(p = {}) {
       text-transform:uppercase;color:rgba(var(--ink-rgb),.85)}
     .fm-slot-nota{margin-left:auto;font-family:var(--mono);font-size:26px;line-height:1;letter-spacing:.13em;
       text-transform:uppercase;color:var(--cyan)}
-    /* a área de vídeo é 16:9 de verdade: 940×529, com o cabeçalho POR FORA dela.
-       Antes o cabeçalho comia 62 px por dentro e a área útil virava 2:1. */
     .fm-slot-corpo{position:absolute;left:0;right:0;top:62px;height:529px}
     .fm-arte{position:absolute;inset:0;overflow:hidden;
       background:
@@ -224,8 +220,6 @@ export function montar(p = {}) {
       background-size:56px 56px}
     .fm-arte-linha{position:absolute;left:52px;height:16px;border-radius:999px;
       background:rgba(var(--ink-rgb),.24)}
-    /* a luz parada: uma diagonal de ciano cortando o painel. Sem animação de
-       propósito — aqui ela é estrutura, não efeito. */
     .fm-arte-luz{position:absolute;inset:0;pointer-events:none;
       background:linear-gradient(114deg,transparent 34%,rgba(var(--cyan-rgb),.10) 46%,
         rgba(var(--cyan-rgb),.04) 55%,transparent 68%)}
@@ -235,6 +229,21 @@ export function montar(p = {}) {
       background:rgba(5,32,66,.72);border:2px solid rgba(var(--cyan-rgb),.75);
       box-shadow:0 0 60px rgba(var(--cyan-rgb),.35),inset 0 0 40px rgba(var(--cyan-rgb),.18)}
     .fm-play svg{width:58px;height:58px;fill:var(--cyan);margin-left:6px}
+
+    /* Paridade 9:16 (Shorts) — respeitando zona segura completa (topo 292px, dir 180px, base 420px) */
+    .fm.fm-vertical{width:1080px;height:1920px}
+    .fm.fm-vertical .fm-luz{left:40px;top:-120px;width:980px;height:980px}
+    .fm.fm-vertical .fm-esq{left:108px;top:292px;width:792px;align-items:center;text-align:center}
+    .fm.fm-vertical .fm-avatar-caixa{width:176px;height:176px}
+    .fm.fm-vertical .fm-nome{margin-top:24px;font-size:66px;align-items:center}
+    .fm.fm-vertical .fm-sub{margin-top:12px;font-size:28px;max-width:760px;text-align:center}
+    .fm.fm-vertical .fm-botao-caixa{margin-top:26px;align-self:center}
+    .fm.fm-vertical .fm-botao{height:84px;font-size:32px}
+    .fm.fm-vertical .fm-dir{left:108px;top:835px;width:792px;display:flex;flex-direction:column;align-items:center}
+    .fm.fm-vertical .fm-promessa{font-size:44px;align-items:center;text-align:center;margin-bottom:22px}
+    .fm.fm-vertical .fm-slot{width:792px;height:508px}
+    .fm.fm-vertical .fm-slot-rot,.fm.fm-vertical .fm-slot-nota{font-size:28px}
+    .fm.fm-vertical .fm-slot-corpo{height:446px}
     `,
     html: envolver({ x: 0, y: 0, ...p }, corpo),
   };

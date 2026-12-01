@@ -36,7 +36,7 @@ export function montar(p = {}) {
             <span style="font-family:var(--display);font-weight:700;font-size:${Math.round(fonte * 0.55)}px;color:${cor}">${sufixo}</span>
           </div>
         </div>
-        ${rotulo ? `<div data-layout-ignore style="font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)">${rotulo}</div>` : ""}
+        ${rotulo ? `<div style="font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)">${rotulo}</div>` : ""}
       </div>`,
     ),
   };

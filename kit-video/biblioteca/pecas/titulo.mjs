@@ -76,13 +76,25 @@ export function montar(p = {}) {
     : [String(texto).trim()];
   const varias = linhas.length > 1 && html == null;
 
+  const espEm = espacamento == null ? -0.025 : Number(String(espacamento).replace("em", "")) || 0;
+  let tamanhoEfetivo = Number(tamanho);
+  const limiteLargura = p.maxLargura ?? (p.ajustar ? (p.w ?? p.largura ?? p._larguraUtil) : null);
+  if (html == null && limiteLargura != null && Number.isFinite(Number(limiteLargura)) && Number(limiteLargura) > 0) {
+    const maiorMedida = Math.max(
+      ...linhas.map((l) => larguraDe(l.toUpperCase(), "display", tamanhoEfetivo, espEm)),
+    );
+    if (maiorMedida > Number(limiteLargura)) {
+      tamanhoEfetivo = Math.max(36, Math.floor((tamanhoEfetivo * Number(limiteLargura)) / maiorMedida));
+    }
+  }
+
   const comPalavras = palavras ?? anim === "words";
   const corpoDeLinha = (linha) => (comPalavras ? wd(linha) : pintar(linha, destaques));
 
   const baseHtml = html != null ? html : varias ? null : corpoDeLinha(linhas[0] ?? "");
-  const corpoBase = !varias && p.marcar ? marcarTexto(baseHtml, p) : baseHtml;
+  const corpoBase = !varias && p.marcar ? marcarTexto(baseHtml, { ...p, tamanho: tamanhoEfetivo }) : baseHtml;
 
-  const estilo = [`font-size:${px(tamanho)}`, `line-height:${lineHeight ?? 0.92}`];
+  const estilo = [`font-size:${px(tamanhoEfetivo)}`, `line-height:${lineHeight ?? 0.92}`];
   if (cor) estilo.push(`color:${cor}`);
   if (mt != null) estilo.push(`margin-top:${px(mt)}`);
   if (largura != null) estilo.push(`width:${px(largura)}`);
@@ -99,7 +111,7 @@ export function montar(p = {}) {
   const htmlDaPeca = varias
     ? (() => {
         const estiloLinha = [
-          `font-size:${px(tamanho)}`,
+          `font-size:${px(tamanhoEfetivo)}`,
           `line-height:${lineHeight ?? 0.92}`,
           "white-space:nowrap",
         ];
@@ -111,7 +123,7 @@ export function montar(p = {}) {
         const escolhida = p.marcar ? (p.marcaNa ?? linhas.length - 1) : -1;
         const blocos = linhas
           .map((linha, i) => {
-            const dentro = i === escolhida ? marcarTexto(corpoDeLinha(linha), p) : corpoDeLinha(linha);
+            const dentro = i === escolhida ? marcarTexto(corpoDeLinha(linha), { ...p, tamanho: tamanhoEfetivo }) : corpoDeLinha(linha);
             return `<${como} class="${classes}" style="${estiloLinha.join(";")}">${dentro}</${como}>`;
           })
           .join("");
@@ -124,9 +136,8 @@ export function montar(p = {}) {
   const posY = p.top ?? p.y;
   if (posX != null && posY != null) {
     const medida = varias ? linhas : [linhas[0] ?? ""];
-    const espEm = espacamento == null ? -0.025 : Number(String(espacamento).replace("em", "")) || 0;
     const larguraTexto = Math.max(
-      ...medida.map((l) => larguraDe(l.toUpperCase(), "display", Number(tamanho), espEm)),
+      ...medida.map((l) => larguraDe(l.toUpperCase(), "display", tamanhoEfetivo, espEm)),
     );
     registrarCaixa({
       peca: "titulo",
@@ -134,7 +145,7 @@ export function montar(p = {}) {
       x: Number(posX),
       y: Number(posY),
       w: p.w != null ? Number(p.w) : null,
-      tamanho: Number(tamanho),
+      tamanho: tamanhoEfetivo,
       lh: Number(lineHeight ?? 0.92),
       linhas: varias ? linhas.length : 0,
       larguraTexto,

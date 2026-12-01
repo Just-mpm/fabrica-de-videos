@@ -33,7 +33,7 @@ export function montar(p = {}) {
           <div data-layout-ignore style="width:46px;height:46px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;border:1.5px solid ${cor};color:${ativoAgora ? "var(--on-accent)" : cor};background:${ativoAgora ? "var(--cyan)" : "transparent"};font-family:var(--display);font-weight:700;font-size:22px">${numero}</div>
           <div style="min-width:0">
             <div style="font-family:var(--body);font-weight:600;font-size:28px;line-height:1.2;color:${ativoAgora ? "var(--ink)" : "var(--ink-soft)"}">${s.titulo ?? ""}</div>
-            ${s.texto ? `<div data-layout-ignore style="font-family:var(--body);font-size:24px;color:var(--ink-dim);margin-top:4px">${s.texto}</div>` : ""}
+            ${s.texto ? `<div style="font-family:var(--body);font-size:24px;color:var(--ink-dim);margin-top:4px">${s.texto}</div>` : ""}
           </div>
         </div>${ligacao}`;
     })

@@ -32,21 +32,23 @@ assets/               ← film.css, fontes, personagem, desenhos, SFX, áudio
   imagens/            ← imagem solta (captura, arte de outro vídeo)
   audio/              ← narração e trilha (vazio no template)
   sfx/                ← efeitos sonoros do kit
-build/                ← compilar.mjs, motor.mjs, build.mjs
+build/                ← compilar.mjs, motor.mjs, build.mjs, hf.mjs
 AGENTS.md             ← este mapa (o que existe e as regras)
 COMO-CRIAR.md         ← como criar peça, testar e não quebrar o resto
 ```
 
-Comandos:
+Comandos (Windows, macOS e Linux — AI Studio e OpenCode local):
 
-```powershell
-node build\build.mjs montagem\demo-livre.mjs
-npx --yes hyperframes@0.9.46 check
-npx --yes hyperframes@0.9.46 snapshot --at 5.5,19 --no-end --keep
-npx --yes hyperframes@0.9.46 render --quality delivery -o renders\demos\nome.mp4
+```bash
+node build/build.mjs montagem/demo-canvas.mjs
+node build/build.mjs montagem/<slug>.mjs --episodio <slug>   # exporta pacote autocontido .render-source/ para o Feed
+node build/hf.mjs lint
+node build/hf.mjs check                                       # em 9:16 ativa --caption-zone automaticamente
+node build/hf.mjs snapshot --at 5.5,19 --no-end --keep
+node build/hf.mjs render --quality delivery -o renders/<slug>.mp4
 ```
 
-Versão fixa em todos os comandos: **0.9.46**. Não troque — versões acima falham com `Cannot find module deterministicFonts`.
+O wrapper `build/hf.mjs` usa o `hyperframes` local do workspace quando disponível e cai para `npx --yes hyperframes@0.9.104` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
 
 ### Como ler o `check`
 
@@ -124,9 +126,9 @@ O que fica fixo: `biblioteca/`, `assets/film.css`, `build/`, fontes, personagem,
    };
    ```
    `fala` é o que permite escrever `at: "nunca"` numa peça. `audio` é o som que toca.
-6. **Build**: `node build\build.mjs montagem\<slug>.mjs`
-7. **Confira**: `check` → 0 erros; `snapshot --at ...` nos momentos de virada.
-8. **Render**: `npx --yes hyperframes@0.9.46 render --quality delivery -o renders\<slug>.mp4`
+6. **Build**: `node build/build.mjs montagem/<slug>.mjs` (ou adicione `--episodio <slug>` para exportar direto para `../videos/<slug>/.render-source/` com `manifest.json`)
+7. **Confira**: `node build/hf.mjs lint` e `node build/hf.mjs check` → 0 erros; `node build/hf.mjs snapshot --at ...` nos momentos de virada.
+8. **Render**: `node build/hf.mjs render --quality delivery -o renders/<slug>.mp4` (ou pelo botão **Renderizar MP4** no Feed do estúdio)
 9. **Entregue**: leve o MP4 para a pasta do vídeo.
    ```powershell
    Move-Item renders\<slug>.mp4 ..\videos\<slug>\<slug>.mp4

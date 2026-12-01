@@ -38,21 +38,21 @@ export function montar(p = {}) {
           </div>
           <div style="min-width:0;padding-top:2px">
             <div style="font-family:var(--body);font-weight:600;font-size:30px;line-height:1.25;color:${ok ? "var(--ink)" : "var(--ink-soft)"}">${item.texto ?? ""}</div>
-            ${item.nota ? `<div data-layout-ignore style="font-family:var(--body);font-size:24px;line-height:1.3;color:var(--ink-dim);margin-top:4px">${item.nota}</div>` : ""}
+            ${item.nota ? `<div style="font-family:var(--body);font-size:24px;line-height:1.3;color:var(--ink-dim);margin-top:4px">${item.nota}</div>` : ""}
           </div>
         </div>`;
     })
     .join("");
 
   const rodape = contador
-    ? `<div data-layout-ignore style="margin-top:10px;font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)" data-at="${(at + lista.length * 0.26 + 0.2).toFixed(2)}" data-anim="fade">${marcados} de ${lista.length}</div>`
+    ? `<div style="margin-top:10px;font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)" data-at="${(at + lista.length * 0.26 + 0.2).toFixed(2)}" data-anim="fade">${marcados} de ${lista.length}</div>`
     : "";
 
   return {
     html: envolver(
       p,
       `<div style="width:${px(w)}" ${entrada(p, { anim, at: 0.15 })}>
-        ${titulo ? `<div data-layout-ignore style="font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px">${titulo}</div>` : ""}
+        ${titulo ? `<div style="font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px">${titulo}</div>` : ""}
         ${linhas}${rodape}
       </div>`,
     ),

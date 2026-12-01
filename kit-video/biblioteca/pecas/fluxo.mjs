@@ -45,7 +45,7 @@ export function montar(p = {}) {
           </div>
           <div style="font-family:var(--body);font-weight:600;font-size:28px;line-height:1.15;color:${ativo ? "var(--ink)" : "var(--ink-soft)"}">${n.titulo ?? ""}</div>
         </div>
-        ${n.texto ? `<div data-layout-ignore style="font-family:var(--body);font-size:24px;line-height:1.3;color:var(--ink-dim)">${n.texto}</div>` : ""}
+        ${n.texto ? `<div style="font-family:var(--body);font-size:24px;line-height:1.3;color:var(--ink-dim)">${n.texto}</div>` : ""}
       </div>`;
 
     const ligacao = i < nos.length - 1 ? seta(at + i * 0.34 + 0.5, cor) : "";

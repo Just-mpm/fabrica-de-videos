@@ -28,7 +28,7 @@ export function montar(p = {}) {
   const estiloTexto = [`font-size:${px(tamanho)}`];
   if (maiusculas) estiloTexto.push("text-transform:uppercase", "letter-spacing:0.12em");
 
-  const corpo = `<span class="${classe}" style="${estiloTexto.join(";")}" data-layout-ignore ${entrada(p, { anim, at })}>
+  const corpo = `<span class="${classe}" style="${estiloTexto.join(";")}" ${entrada(p, { anim, at })}>
     ${icone ? `<span style="display:inline-flex;width:${Math.round(tamanho * 0.8)}px;height:${Math.round(tamanho * 0.8)}px;color:currentColor">${icone}</span>` : ""}
     <span>${texto}</span>
   </span>`;

@@ -132,6 +132,14 @@ export function cssDePecas() {
   return saida;
 }
 
+/* Contexto leve da cena/estação atual (formato 16:9|9:16 e largura útil)
+   herdado automaticamente por peças e subpeças sem quebrar assinaturas. */
+let contextoAtual = { formato: "16:9", larguraUtil: null };
+
+export function contextoDePecas() {
+  return contextoAtual;
+}
+
 /* Toda peça passa por aqui: é o ponto único em que a caixa das frases é
    corrigida (primeira letra maiúscula) antes de medir e desenhar. Ver
    biblioteca/prosa.mjs para as isenções. */
@@ -142,7 +150,12 @@ export function montarPeca(tipo, props = {}) {
       `peça "${tipo}" não existe. Disponíveis: ${Object.keys(PECAS).join(", ")}`,
     );
   }
-  const saida = mod.montar(caixaDeProsa(tipo, props));
+  const comContexto = {
+    ...props,
+    formato: props.formato ?? contextoAtual.formato,
+    _larguraUtil: props._larguraUtil ?? contextoAtual.larguraUtil,
+  };
+  const saida = mod.montar(caixaDeProsa(tipo, comContexto));
   if (!saida || typeof saida.html !== "string") {
     throw new Error(`peça "${tipo}" não devolveu html`);
   }
@@ -150,6 +163,17 @@ export function montarPeca(tipo, props = {}) {
   return saida;
 }
 
-export function htmlDePecas(pecas = []) {
-  return pecas.map((p) => montarPeca(p.tipo, p).html).join("\n");
+export function htmlDePecas(pecas = [], ctx = null) {
+  const anterior = contextoAtual;
+  if (ctx) {
+    contextoAtual = {
+      formato: ctx.formato ?? anterior.formato,
+      larguraUtil: ctx.larguraUtil !== undefined ? ctx.larguraUtil : anterior.larguraUtil,
+    };
+  }
+  try {
+    return pecas.map((p) => montarPeca(p.tipo, p).html).join("\n");
+  } finally {
+    contextoAtual = anterior;
+  }
 }

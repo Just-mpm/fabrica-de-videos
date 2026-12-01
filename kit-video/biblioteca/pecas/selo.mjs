@@ -24,7 +24,7 @@ export function montar(p = {}) {
   return {
     html: envolver(
       p,
-      `<div style="display:inline-block;transform:rotate(${rot}deg);border:2px solid ${tinta};border-radius:8px;padding:10px 22px 8px;color:${tinta};font-family:var(--display);font-weight:700;font-size:${px(tamanho)};letter-spacing:.14em;text-transform:uppercase;background:rgba(var(--bg-2-rgb),.6);box-shadow:0 0 30px rgba(var(--cyan-rgb),.18),inset 0 0 24px rgba(var(--cyan-rgb),.06)" ${entrada(p, { anim, at, rot })}>${texto}</div>`,
+      `<div style="display:inline-block;border:2px solid ${tinta};border-radius:8px;padding:10px 22px 8px;color:${tinta};font-family:var(--display);font-weight:700;font-size:${px(tamanho)};letter-spacing:.14em;text-transform:uppercase;background:rgba(var(--bg-2-rgb),.6);box-shadow:0 0 30px rgba(var(--cyan-rgb),.18),inset 0 0 24px rgba(var(--cyan-rgb),.06)" ${entrada(p, { anim, at, rot })}>${texto}</div>`,
     ),
   };
 }

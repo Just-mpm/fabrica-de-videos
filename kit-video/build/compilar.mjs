@@ -1,591 +1,856 @@
 /* ============================================================
-   COMPILADOR — transforma a montagem (dados) em cenas montadas.
-   A montagem é o único arquivo que muda de vídeo para vídeo.
+   COMPILADOR ENXUTO DO KIT-VIDEO (16:9 e 9:16)
+   - Monta cenas (`livre`, `canvas`, `custom`), transições e overlays
+   - Resolve âncoras de voz (`at: "palavra#2+0.1"`) recursivamente
+   - Executa guardas estáticos (erros bloqueantes vs avisos úteis)
+   - Emite composição local OU pacote `.render-source/` autocontido
    ============================================================ */
 
-import { writeFileSync, readFileSync } from "node:fs";
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
 
-/* três blocos de cena: `livre` (2D rápido), `canvas` (2.5D / Infinite Canvas) e `custom` (HTML/GSAP sob medida). */
-import * as livre from "../biblioteca/cenas/livre.mjs";
-import * as canvas from "../biblioteca/cenas/canvas.mjs";
-import * as custom from "../biblioteca/cenas/custom.mjs";
+import * as cenaLivre from "../biblioteca/cenas/livre.mjs";
+import * as cenaCanvas from "../biblioteca/cenas/canvas.mjs";
+import * as cenaCustom from "../biblioteca/cenas/custom.mjs";
 
-import { PECAS, cssDePecas } from "../biblioteca/pecas/index.mjs";
+import * as trScan from "../biblioteca/transicoes/scan.mjs";
+import * as trFaixa from "../biblioteca/transicoes/faixa.mjs";
+import * as trCirculo from "../biblioteca/transicoes/circulo.mjs";
+import * as trCortina from "../biblioteca/transicoes/cortina.mjs";
+import * as trTinta from "../biblioteca/transicoes/tinta.mjs";
+
+import * as ovCanto from "../biblioteca/overlays/canto.mjs";
+import * as ovBarraProgresso from "../biblioteca/overlays/barra-progresso.mjs";
+import * as ovMarca from "../biblioteca/overlays/marca.mjs";
+import * as ovCarimbo from "../biblioteca/overlays/carimbo.mjs";
+import * as ovFaisca from "../biblioteca/overlays/faisca.mjs";
+import * as ovRabisco from "../biblioteca/overlays/rabisco.mjs";
+
+import { cssDePecas } from "../biblioteca/pecas/index.mjs";
 import { MIN_JANELA } from "../biblioteca/pecas/fim.mjs";
-import { FICHAS, fichaPose } from "../biblioteca/personagem.mjs";
-import { caixasDaCena } from "../biblioteca/medidas.mjs";
+import { caixasDaCena, larguraDe, LINHA_TOM } from "../biblioteca/medidas.mjs";
+import { codigoMotorCompartilhado, scriptDoMotor } from "./motor.mjs";
 
-import * as scan from "../biblioteca/transicoes/scan.mjs";
-import * as tinta from "../biblioteca/transicoes/tinta.mjs";
-import * as circulo from "../biblioteca/transicoes/circulo.mjs";
-import * as faixa from "../biblioteca/transicoes/faixa.mjs";
-import * as cortina from "../biblioteca/transicoes/cortina.mjs";
+export const QUADROS = {
+  "16:9": { w: 1920, h: 1080, margemX: 140, margemDir: 60, margemTopo: 100, margemFundo: 90 },
+  "9:16": { w: 1080, h: 1920, margemX: 88, margemDir: 88, margemTopo: 180, margemFundo: 380 },
+};
 
-import * as barraProgresso from "../biblioteca/overlays/barra-progresso.mjs";
-import * as canto from "../biblioteca/overlays/canto.mjs";
-import * as marca from "../biblioteca/overlays/marca.mjs";
-import * as carimbo from "../biblioteca/overlays/carimbo.mjs";
-import * as rabisco from "../biblioteca/overlays/rabisco.mjs";
-import * as faisca from "../biblioteca/overlays/faisca.mjs";
+const CENAS = {
+  livre: cenaLivre,
+  canvas: cenaCanvas,
+  custom: cenaCustom,
+};
 
-const CENAS = { livre, canvas, custom };
-const TRANSICOES = { scan, tinta, circulo, faixa, cortina };
-const OVERLAYS = { "barra-progresso": barraProgresso, canto, marca, carimbo, rabisco, faisca };
+const TRANSICOES = {
+  scan: trScan,
+  faixa: trFaixa,
+  circulo: trCirculo,
+  cortina: trCortina,
+  tinta: trTinta,
+};
 
-const TRACK_CENA = 1;
-const TRACK_TRANSICAO = 6;
-const TRACK_OVERLAY = 7;
+const OVERLAYS = {
+  canto: ovCanto,
+  "barra-progresso": ovBarraProgresso,
+  marca: ovMarca,
+  carimbo: ovCarimbo,
+  faisca: ovFaisca,
+  rabisco: ovRabisco,
+};
 
-/* formatos de quadro. 16:9 é o padrão; 9:16 é o Short vertical.
-   A montagem declara o formato e a cena se desenha nele. */
-const FORMATOS = ["16:9", "9:16"];
+const duracaoAudioCache = new Map();
 
-function validarContrato(contrato, cena, indice) {
-  const valores = cena.valores || {};
-  const faltando = (contrato.obrigatorios || []).filter(
-    (k) => valores[k] === undefined || valores[k] === null || valores[k] === "",
-  );
-  if (faltando.length) {
-    throw new Error(
-      `cena ${indice + 1} (${contrato.nome}): faltam ${faltando.join(", ")}`,
-    );
-  }
-  if (!(cena.dur > 0)) {
-    throw new Error(`cena ${indice + 1} (${contrato.nome}): dur precisa ser > 0`);
-  }
-}
-
-/* ---------- ancoragem por palavra ----------
-   Em vez de caçar o segundo exato na transcrição, a montagem escreve
-   `at: "nunca"` e o compilador resolve. `palavra#2` pega a segunda ocorrência. */
-function semAcentoPontuacao(t) {
-  return String(t)
-    .toLowerCase()
+function normalizarPalavra(s) {
+  return String(s ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[.,!?…;:"“”'’()\-–—]/g, "");
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 }
 
-function mapaDeFala(fala = []) {
-  const mapa = [];
-  for (const bloco of fala) {
-    const palavras = JSON.parse(readFileSync(bloco.json, "utf8"));
-    for (const p of palavras) {
-      mapa.push({ chave: semAcentoPontuacao(p.text), tempo: (bloco.em || 0) + p.start });
+function carregarPalavras(film, kitDir) {
+  let bruto = film.palavras ?? null;
+  if (!bruto && typeof film.fala === "string" && film.fala.trim()) {
+    const arq = path.resolve(kitDir, film.fala);
+    if (fs.existsSync(arq)) {
+      const parsed = JSON.parse(fs.readFileSync(arq, "utf8"));
+      bruto = Array.isArray(parsed) ? parsed : (parsed.words ?? parsed.palavras ?? []);
     }
+  }
+  if (!Array.isArray(bruto)) return new Map();
+
+  const mapa = new Map();
+  for (const item of bruto) {
+    if (!item) continue;
+    const raw = item.word ?? item.palavra ?? item.texto ?? item.text;
+    const tempo = item.start ?? item.inicio ?? item.t;
+    if (raw == null || !Number.isFinite(Number(tempo))) continue;
+    const chave = normalizarPalavra(raw);
+    if (!chave) continue;
+    if (!mapa.has(chave)) mapa.set(chave, []);
+    mapa.get(chave).push(Number(tempo));
   }
   return mapa;
 }
 
-function resolverFala(valor, mapa, id, campo, base = 0) {
-  if (typeof valor !== "string") return valor;
-  const [alvo, ocorrencia] = valor.split("#");
-  const chave = semAcentoPontuacao(alvo);
-  const achados = mapa.filter((w) => w.chave === chave || w.chave.startsWith(chave));
-  const idx = ocorrencia ? Number(ocorrencia) - 1 : 0;
-  if (!achados[idx]) {
-    throw new Error(`${id}: "${alvo}" não aparece na transcrição (campo ${campo})`);
+export function resolverTempoAncora(valor, mapaPalavras, offsetCena = 0) {
+  if (valor === null || valor === undefined) return { ok: true, valor };
+  if (typeof valor === "number") {
+    return Number.isFinite(valor)
+      ? { ok: true, valor: +valor.toFixed(2) }
+      : { ok: false, motivo: `tempo numérico inválido (${valor})` };
   }
-  // a palavra está no tempo do filme; o data-at da cena é relativo ao começo dela
-  const t = +(achados[idx].tempo - base).toFixed(2);
-  if (t < -0.35) {
-    console.log(
-      `[montagem] ${id}: "${alvo}" ocorre em ${achados[idx].tempo.toFixed(2)}s, antes da cena começar (${base.toFixed(2)}s) — campo ${campo}`,
+  if (typeof valor !== "string") return { ok: true, valor };
+
+  const txt = valor.trim();
+  if (!txt) return { ok: true, valor: null };
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(txt)) {
+    return { ok: true, valor: +Number(txt).toFixed(2) };
+  }
+
+  // Formato: palavra[#ocorrencia][+/-deslocamento]
+  const m = /^([^#+\-\s]+)(?:#(\d+))?([+-]\d+(?:\.\d+)?)?$/.exec(txt);
+  if (!m) {
+    return { ok: false, motivo: `âncora "${txt}" com formato inválido` };
+  }
+
+  const chave = normalizarPalavra(m[1]);
+  const indice = m[2] ? Math.max(1, Number(m[2])) - 1 : 0;
+  const delta = m[3] ? Number(m[3]) : 0;
+  const lista = mapaPalavras.get(chave);
+  if (!lista || lista.length <= indice) {
+    return { ok: false, motivo: `palavra "${txt}" não encontrada na transcrição` };
+  }
+
+  let seg = lista[indice] + delta - offsetCena;
+  if (seg > -0.05 && seg < 0) seg = 0;
+  return { ok: true, valor: +seg.toFixed(2) };
+}
+
+const CHAVES_TEMPO = new Set(["at", "at2", "marcaAt"]);
+const CHAVES_FIM_T = new Set([
+  "avatar", "nome", "sub", "promessa", "slot", "play", "botao",
+  "onda1", "onda2", "onda3", "pulso1", "pulso2",
+]);
+
+function resolverAncorasRecursivo(no, mapaPalavras, offsetCena, erros, contexto, dentroDeT = false) {
+  if (Array.isArray(no)) {
+    return no.map((item, idx) =>
+      resolverAncorasRecursivo(item, mapaPalavras, offsetCena, erros, `${contexto}[${idx}]`, false),
     );
   }
-  return Math.max(0, t);
+  if (!no || typeof no !== "object") return no;
+
+  const copia = {};
+  for (const [k, v] of Object.entries(no)) {
+    if (k === "t" && v && typeof v === "object" && !Array.isArray(v)) {
+      copia[k] = resolverAncorasRecursivo(v, mapaPalavras, offsetCena, erros, `${contexto}.t`, true);
+      continue;
+    }
+
+    const ehTempo = CHAVES_TEMPO.has(k) || (dentroDeT && CHAVES_FIM_T.has(k));
+    if (ehTempo && typeof v === "string") {
+      const res = resolverTempoAncora(v, mapaPalavras, offsetCena);
+      if (!res.ok) {
+        erros.push({ codigo: "ANCORA_NAO_RESOLVIDA", onde: `${contexto}.${k}`, mensagem: res.motivo });
+        copia[k] = v;
+      } else {
+        copia[k] = res.valor;
+      }
+      continue;
+    }
+
+    copia[k] = resolverAncorasRecursivo(v, mapaPalavras, offsetCena, erros, `${contexto}.${k}`, false);
+  }
+  return copia;
 }
 
-/* resolve `at`/`at2` de objetos que carregam animação (blocos, itens, peças,
-   passos, eventos…). Um campo `at: "nunca"` vira o segundo da palavra. */
-function resolverAt(objeto, mapa, id, caminho, base) {
-  if (!objeto || typeof objeto !== "object" || Array.isArray(objeto)) return objeto;
-  const saida = { ...objeto };
-  for (const chave of ["at", "at2"]) {
-    if (saida[chave] !== undefined) {
-      saida[chave] = resolverFala(saida[chave], mapa, id, `${caminho}.${chave}`, base);
-    }
-  }
-  /* peças com ritmo interno (artefato, estudio, fichario, sala, fusao) recebem
-     um objeto `t`: cada chave é um momento da peça e aceita a mesma palavra. */
-  if (saida.t && typeof saida.t === "object" && !Array.isArray(saida.t)) {
-    saida.t = Object.fromEntries(
-      Object.entries(saida.t).map(([k, v]) => [
-        k,
-        resolverFala(v, mapa, id, `${caminho}.t.${k}`, base),
-      ]),
+function medirDuracaoAudio(arquivoAbs) {
+  if (duracaoAudioCache.has(arquivoAbs)) return duracaoAudioCache.get(arquivoAbs);
+  if (!fs.existsSync(arquivoAbs)) return 1.5;
+  try {
+    const res = spawnSync(
+      "ffprobe",
+      ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", arquivoAbs],
+      { encoding: "utf8", timeout: 5000 },
     );
-  }
-  /* listas e sub-objetos dentro da peça/prop (linhas do ranking, itens do checklist,
-     marcos do eixo, props[*].peca) também aceitam ancoragem por palavra. */
-  for (const [campo, valor] of Object.entries(saida)) {
-    if (campo === "t") continue;
-    if (Array.isArray(valor)) {
-      saida[campo] = valor.map((item, i) =>
-        resolverAt(item, mapa, id, `${caminho}.${campo}[${i}]`, base),
-      );
-    } else if (valor && typeof valor === "object") {
-      saida[campo] = resolverAt(valor, mapa, id, `${caminho}.${campo}`, base);
+    const val = Number.parseFloat(String(res.stdout ?? "").trim());
+    if (Number.isFinite(val) && val > 0) {
+      const rounded = +val.toFixed(2);
+      duracaoAudioCache.set(arquivoAbs, rounded);
+      return rounded;
     }
+  } catch {
+    // fallback silencioso
   }
-  return saida;
+  return 1.5;
 }
 
-/* Num corte, o primeiro elemento da cena nova tem de estar no quadro no
-   quadro zero. As cenas nascem com o primeiro `at` em 0,1–0,3 s (entrada
-   escalonada), o que deixava ~0,2 s de tela vazia depois de cada corte.
-   Aqui só o elemento mais adiantado é puxado para 0; os demais mantêm o
-   tempo, para não perder a ancoragem na palavra. */
-function ancorarNoCorte(body) {
-  if (!body) return body;
-  const valores = [...body.matchAll(/data-at="(\d+(?:\.\d+)?)"/g)].map((m) => parseFloat(m[1]));
-  if (!valores.length) return body;
-  const min = Math.min(...valores);
-  if (!(min > 0) || min > 0.35) return body;
-  return body.replace(/data-at="(\d+(?:\.\d+)?)"/g, (tudo, v) =>
-    Math.abs(parseFloat(v) - min) < 1e-6 ? 'data-at="0"' : tudo,
-  );
+function criarTemplateHtml({ id, dur, W, H, transparent = false, herdarEstilos = true, css = "", body = "", scriptExtra = "" }) {
+  const estiloRaiz = transparent
+    ? `    #root {
+      position: absolute;
+      inset: 0;
+      background: transparent;
+    }`
+    : `    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(1000px 620px at 82% 4%, rgba(var(--cyan-rgb), 0.13), transparent 62%),
+        radial-gradient(980px 720px at 8% 96%, rgba(var(--blue-rgb), 0.20), transparent 64%),
+        linear-gradient(rgba(var(--line-rgb), 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--line-rgb), 0.05) 1px, transparent 1px);
+      background-size: auto, auto, 80px 80px, 80px 80px;
+      font-family: var(--body);
+      color: var(--ink);
+    }`;
+
+  const linkCss = herdarEstilos ? `  <link rel="stylesheet" href="assets/film.css" />\n` : "";
+  const motor = scriptDoMotor({ id, dur, W, H, scriptExtra });
+
+  return `<template>
+${linkCss}  <style>
+${estiloRaiz}
+${css}
+  </style>
+${body}
+  <script>
+${motor}
+</script>
+</template>
+`;
 }
 
-/* Piso de leitura do check: 0,5 s de acomodação + 0,3 s por palavra.
-   A `nota` marca quantas palavras tem (data-leitura) e morre com a cena, então
-   dá para saber antes do build se ela fica tempo de menos na tela. */
-function validarLeitura(cena) {
-  if (!cena.body) return;
-  for (const tag of cena.body.match(/<[^>]*data-leitura="\d+"[^>]*>/g) || []) {
-    const n = Number(/data-leitura="(\d+)"/.exec(tag)?.[1] ?? 0);
-    const at = Number(/data-at="([\d.]+)"/.exec(tag)?.[1] ?? 0);
-    if (!n) continue;
-    const precisa = 0.5 + 0.3 * n;
-    const tem = cena.dur - at;
-    if (tem + 0.02 < precisa) {
-      console.log(
-        `[leitura] ${cena.id}: nota de ${n} palavra(s) entra em ${at.toFixed(2)}s de uma cena de ${cena.dur.toFixed(2)}s — ` +
-          `${tem.toFixed(2)}s de tela, o check pede ${precisa.toFixed(2)}s. Antecipe o "at" ou alongue a cena.`,
-      );
-    }
+function extrairAssetsDeHtml(html) {
+  const encontrados = new Set();
+  const reAttr = /\b(?:src|href)=["']([^"']+)["']/gi;
+  for (const m of html.matchAll(reAttr)) {
+    const val = m[1].trim();
+    if (!val || /^(?:https?:|data:|#|mailto:|tel:)/i.test(val)) continue;
+    encontrados.add(val.split(/[?#]/)[0]);
   }
+  const reUrl = /url\(\s*["']?([^"')]+)["']?\s*\)/gi;
+  for (const m of html.matchAll(reUrl)) {
+    const val = m[1].trim();
+    if (!val || /^(?:https?:|data:|#)/i.test(val)) continue;
+    encontrados.add(val.split(/[?#]/)[0]);
+  }
+  return [...encontrados];
 }
 
-function resolverValores(valores, mapa, id, base = 0) {
-  if (!mapa.length) return valores;
-  const saida = { ...valores };
-  if (saida.t && typeof saida.t === "object") {
-    saida.t = Object.fromEntries(
-      Object.entries(saida.t).map(([k, v]) => [
-        k,
-        resolverFala(v, mapa, id, `t.${k}`, base),
-      ]),
-    );
-  }
-  for (const [campo, valor] of Object.entries(saida)) {
-    if (campo === "t") continue;
-    if (Array.isArray(valor)) {
-      saida[campo] = valor.map((item, i) =>
-        resolverAt(item, mapa, id, `${campo}[${i}]`, base),
-      );
-    } else if (valor && typeof valor === "object") {
-      saida[campo] = resolverAt(valor, mapa, id, campo, base);
+function coletarAssetsTransitivos(htmls, kitDir) {
+  const visitados = new Set();
+  const fila = [];
+
+  for (const html of htmls) {
+    for (const ref of extrairAssetsDeHtml(html)) {
+      if (!ref.startsWith("compositions/")) fila.push({ rel: ref, baseDir: kitDir });
     }
   }
-  return saida;
+
+  while (fila.length > 0) {
+    const { rel, baseDir } = fila.shift();
+    const abs = path.resolve(baseDir, rel);
+    const normRel = path.relative(kitDir, abs).split(path.sep).join("/");
+    if (!normRel || normRel.startsWith("..") || visitados.has(normRel)) continue;
+    visitados.add(normRel);
+
+    if (normRel.toLowerCase().endsWith(".css") && fs.existsSync(abs)) {
+      const cssTxt = fs.readFileSync(abs, "utf8");
+      const cssDir = path.dirname(abs);
+      for (const m of cssTxt.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) {
+        const sub = m[1].trim().split(/[?#]/)[0];
+        if (!sub || /^(?:https?:|data:|#)/i.test(sub)) continue;
+        fila.push({ rel: sub, baseDir: cssDir });
+      }
+    }
+  }
+
+  return [...visitados].sort();
 }
 
-/* ---------- ritmo: o guia virando teste ---------- */
-function validarRitmo(cenas) {
-  if (!cenas.length) return;
-  const temPlanoSequencia = cenas.some((c) => c.bloco === "canvas" || c.bloco === "custom");
-  if (!temPlanoSequencia) {
-    const durs = cenas.map((c) => c.dur).sort((a, b) => a - b);
-    const mediana = durs[Math.floor(durs.length / 2)];
-    if (mediana < 3.5) console.log(`[ritmo] corte mediano em ${mediana.toFixed(1)}s — guia: 5–8s`);
-    if (mediana > 9) console.log(`[ritmo] corte mediano em ${mediana.toFixed(1)}s — guia: 5–8s`);
-  }
+function auditarHtmlComposicao({ id, dur, html, bloco, erros, avisos }) {
+  // 1. Âncoras não resolvidas e tempos fora da duração
+  const reAt = /<([a-zA-Z0-9-]+)\b([^>]*)\bdata-at(2?)="([^"]+)"([^>]*)>/g;
+  const temposEntrada = [];
 
-  cenas.forEach((c) => {
-    const maxDur = CENAS[c.bloco]?.contrato?.durMax ?? 15;
-    if (c.dur < 2.4 && c.bloco === "livre") console.log(`[ritmo] ${c.id} dura ${c.dur}s (mínimo 2,4s)`);
-    if (c.dur > maxDur) console.log(`[ritmo] ${c.id} dura ${c.dur}s (máximo ${maxDur}s para ${c.bloco})`);
-    const entradas = (c.body.match(/data-at=/g) || []).length;
-    if (c.bloco === "livre" && c.dur > 8 && entradas < 3) {
-      console.log(`[ritmo] ${c.id}: ${c.dur}s com ${entradas} entrada(s) — risco de tela parada`);
-    }
-  });
-}
+  for (const m of html.matchAll(reAt)) {
+    const attrsFull = `${m[2]} ${m[5]}`;
+    const ehAt2 = m[3] === "2";
+    const val = m[4].trim();
+    const numVal = Number(val);
+    const animMatch = attrsFull.match(new RegExp(`data-anim${ehAt2 ? "2" : ""}="([^"]+)"`));
+    const anim = animMatch ? animMatch[1] : "rise";
 
-/* ---------- poses: a ficha manda, o nome não ---------- */
-const POR_ARQUIVO = Object.fromEntries(Object.entries(FICHAS).map(([nome, f]) => [f.arquivo, nome]));
-
-/* toda figura deixa o caminho do PNG no HTML compilado: é por ele que se conta
-   a pose, inclusive a que veio dentro de uma cena `livre`. */
-function posesDoCorpo(body) {
-  return [...body.matchAll(/assets\/personagem\/([\w-]+)\.png/g)].map((m) => POR_ARQUIVO[m[1]] ?? m[1]);
-}
-
-function validarPoses(cenas, slug = null) {
-  const usos = [];
-  for (const c of cenas) {
-    for (const pose of posesDoCorpo(c.body)) usos.push({ id: c.id, pose });
-  }
-  if (!usos.length) return;
-
-  const vistas = new Map();
-  const origens = new Set();
-  for (const { id, pose } of usos) {
-    const ficha = fichaPose(pose);
-    const nome = ficha?.nome ?? pose;
-    if (!ficha) console.log(`[pose] ${id}: "${pose}" não está no fichário`);
-    if (vistas.has(nome)) {
-      console.log(`[pose] ${id}: "${nome}" repete — já está em ${vistas.get(nome)}`);
-    } else {
-      vistas.set(nome, id);
-    }
-    if (ficha?.de && ficha.de !== slug && !["kit", "correção"].includes(ficha.de)) origens.add(ficha.de);
-  }
-
-  const resumo = `[pose] ${usos.length} uso(s) · ${vistas.size} distinta(s)`;
-  console.log(origens.size ? `${resumo} · de outros vídeos: ${[...origens].join(", ")}` : resumo);
-
-  if (usos.length >= 15 && vistas.size < 10) {
-    console.log("[pose] piso de variedade: com 15+ figuras, use ao menos 10 poses distintas");
-  }
-}
-
-/* ---------- textos que dividem a mesma faixa ----------
-   O `check` do HyperFrames não compara TEXTO com TEXTO: dois blocos podem
-   ocupar a mesma faixa e ele passa. O caso clássico é o título que quebra em
-   duas linhas e come o de baixo, que foi posicionado contando uma linha só.
-
-   A peça `titulo` deixa a medida anotada (biblioteca/medidas.mjs). A conta aqui
-   é aritmética, sem navegador: altura = linhas × tamanho × line-height. Quem
-   declara as linhas com `\n` tem altura exata; quem deixa quebrar sozinho tem
-   altura estimada — e o aviso pede para declarar. */
-function caixaDeTexto(m) {
-  const w = m.w ?? m.larguraTexto;
-  const linhas = m.linhas > 0 ? m.linhas : Math.max(1, Math.ceil(m.larguraTexto / w));
-  return {
-    left: m.x,
-    top: m.y,
-    right: m.x + Math.min(w, m.larguraTexto),
-    bottom: m.y + linhas * m.tamanho * m.lh,
-    altura: linhas * m.tamanho * m.lh,
-    linhas,
-  };
-}
-
-function validarCaixas(cena, medidas) {
-  /* depurar "por que não avisou?": HF_CAIXAS=1 mostra quantas caixas a cena registrou */
-  if (process.env.HF_CAIXAS) console.log(`${cena.id}: ${(medidas || []).length} caixa(s) · ${(medidas || []).map((m) => m.peca).join(",")}`);
-  if (!medidas || medidas.length < 2) return;
-  const itens = medidas.map((m) => ({
-    m,
-    c: caixaDeTexto(m),
-    de: typeof m.at === "number" ? m.at : 0,
-    ate: typeof m.at2 === "number" ? m.at2 : Infinity,
-  }));
-
-  for (let i = 0; i < itens.length; i += 1) {
-    for (let j = i + 1; j < itens.length; j += 1) {
-      const a = itens[i];
-      const b = itens[j];
-      /* estações distintas no canvas 2.5D não colidem entre si */
-      if ((a.m.grupo || "") !== (b.m.grupo || "")) continue;
-      /* um já saiu quando o outro entrou */
-      if (a.ate <= b.de || b.ate <= a.de) continue;
-      const larg = Math.min(a.c.right, b.c.right) - Math.max(a.c.left, b.c.left);
-      const alt = Math.min(a.c.bottom, b.c.bottom) - Math.max(a.c.top, b.c.top);
-      if (larg < 8 || alt < 6) continue;
-      const areaA = (a.c.right - a.c.left) * (a.c.bottom - a.c.top);
-      const areaB = (b.c.right - b.c.left) * (b.c.bottom - b.c.top);
-      const pct = Math.round(((larg * alt) / Math.min(areaA, areaB)) * 100);
-      if (pct < 3) continue;
-
-      const estimado = a.m.linhas === 0 || b.m.linhas === 0;
-      const quando = cena.start + Math.max(a.de, b.de);
-      const verbo = pct >= 12 ? "invade" : "encosta em";
-      console.log(
-        `[texto] ${cena.id} (${quando.toFixed(1)}s): "${a.m.texto}" (y ${a.m.y}, ${Math.round(a.c.altura)}px em ${a.c.linhas} linha(s)) ${verbo} "${b.m.texto}" (y ${b.m.y}) — ${Math.round(alt)}px de sobreposição` +
-          (estimado ? " · altura estimada: quebre a frase com \\n para ser exata" : ""),
-      );
-    }
-  }
-}
-
-/* ---------- cartão final com piso de duração ----------
-   A última cena é a tela do canal (peça `fim`): avatar, slot do próximo vídeo
-   e botão de inscrever. Quando a narração termina colada no corte, essa cena
-   herdava só a cauda do áudio — 1,6 s de cartão, tempo de ninguém ler. Aqui a
-   cena é esticada até MIN_JANELA (10 s). A montagem pode pedir outro piso com
-   `fim: 12`, e desligar com `fim: 0` (vídeo já renderizado, demo).
-   A peça recebe `janela` com a duração final: é o que permite espaçar as
-   ondas do botão até o fim em vez de amontoá-las no começo. */
-function ajustarCartaoFinal(montagem) {
-  const pedido = montagem.fim === undefined ? MIN_JANELA : Number(montagem.fim);
-  const cenas = (montagem.cenas || []).map((c) => ({ ...c }));
-  if (!(pedido > 0) || !cenas.length) return { cenas, esticado: false };
-
-  const ultima = cenas[cenas.length - 1];
-  const pecas = ultima.valores?.pecas;
-  if (!Array.isArray(pecas) || !pecas.some((p) => p && p.tipo === "fim")) {
-    return { cenas, esticado: false };
-  }
-
-  let antes = 0;
-  for (const c of cenas) {
-    if (c === ultima) break;
-    antes = (c.em ?? antes) + Number(c.dur);
-  }
-  const inicio = ultima.em ?? antes;
-  const atual = Number(ultima.dur);
-  const janela = +Math.max(atual, pedido).toFixed(2);
-
-  if (janela > atual) {
-    console.log(`[fim] cartão final em ${inicio}s: ${atual}s → ${janela}s`);
-  }
-  ultima.dur = janela;
-  ultima.valores = {
-    ...ultima.valores,
-    pecas: pecas.map((p) => (p && p.tipo === "fim" ? { ...p, janela } : p)),
-  };
-  return { cenas, esticado: janela > atual };
-}
-
-export function compilar(montagem, opcoes = {}) {
-  const { escreverCatalogo = true } = opcoes;
-  const cenas = [];
-  const mapa = mapaDeFala(montagem.fala || []);
-  let cursor = 0;
-
-  const formato = montagem.formato || "16:9";
-  if (!FORMATOS.includes(formato)) {
-    throw new Error(
-      `formato "${formato}" não existe — use: ${FORMATOS.join(", ")}`,
-    );
-  }
-
-  const { cenas: cenasMontagem, esticado: cartaoEsticado } = ajustarCartaoFinal(montagem);
-
-  cenasMontagem.forEach((c, i) => {
-    const mod = CENAS[c.bloco];
-    if (!mod) {
-      throw new Error(
-        `cena ${i + 1}: bloco "${c.bloco}" não existe. Disponíveis: ${Object.keys(CENAS).join(", ")}`,
-      );
-    }
-    validarContrato(mod.contrato, c, i);
-
-    const id = `s${String(i + 1).padStart(2, "0")}`;
-    const start = c.em ?? cursor;
-    const dur = +Number(c.dur).toFixed(2);
-
-    if (start < cursor - 0.01) {
-      throw new Error(
-        `${id}: começa em ${start}s, antes do fim da cena anterior (${cursor.toFixed(2)}s)`,
-      );
-    }
-    if (start > cursor + 0.01) {
-      console.log(`[montagem] vão ${(start - cursor).toFixed(2)}s de tela vazia antes de ${id}`);
+    if (!Number.isFinite(numVal)) {
+      erros.push({
+        codigo: "ANCORA_NAO_RESOLVIDA",
+        onde: id,
+        mensagem: `data-at${ehAt2 ? "2" : ""}="${val}" não foi resolvido para segundos`,
+      });
+      continue;
     }
 
-    const valores = resolverValores(c.valores || {}, mapa, id, start);
-    cssDePecas(); // descarta CSS de peças de uma cena anterior
-    caixasDaCena(); // idem para as medidas de texto
-    const saida = mod.montar({ id, dur, valores, formato });
-    validarCaixas({ id, start }, caixasDaCena());
-    const body = saida.rawTemplate ? "" : ancorarNoCorte(saida.body);
-    validarLeitura({ id, dur, body });
-    const cssPecas = cssDePecas();
-    cenas.push({
-      id,
-      bloco: c.bloco,
-      start,
-      dur,
-      body,
-      css: [saida.css || "", cssPecas].filter(Boolean).join("\n"),
-      script: saida.script || "",
-      rawTemplate: saida.rawTemplate || null,
-      herdarEstilos: saida.herdarEstilos !== false,
-      transparent: !!saida.transparent,
-      track: TRACK_CENA,
-    });
-
-    cursor = start + dur;
-  });
-
-  const transicoes = (montagem.transicoes || []).map((t, i) => {
-    const mod = TRANSICOES[t.nome];
-    if (!mod) {
-      throw new Error(
-        `transição ${i + 1}: "${t.nome}" não existe. Disponíveis: ${Object.keys(TRANSICOES).join(", ")}`,
-      );
+    if (numVal < -0.03 || numVal > dur - 0.03) {
+      erros.push({
+        codigo: "TEMPO_FORA_DA_CENA",
+        onde: id,
+        mensagem: `data-at${ehAt2 ? "2" : ""}="${numVal}" está fora da janela da cena (0..${dur}s)`,
+      });
+    } else if (
+      bloco &&
+      !ehAt2 &&
+      dur >= 2.2 &&
+      numVal > dur - 1.0 &&
+      !["fadeOut", "pulso", "onda", "ondaCampo", "transparenta"].includes(anim)
+    ) {
+      avisos.push({
+        codigo: "ENTRADA_TARDIA",
+        onde: id,
+        mensagem: `elemento entra em ${numVal}s numa cena de ${dur}s (menos de 1,0s antes do corte)`,
+      });
     }
-    const dur = +Number(t.dur ?? 0.5).toFixed(2);
-    const start = +Number(t.em ?? 0).toFixed(2);
-    const id = `t${String(i + 1).padStart(2, "0")}`;
-    const saida = mod.montar({ id, dur, valores: t.valores || {} });
-    return {
-      id,
-      bloco: `transicao:${t.nome}`,
-      start,
-      dur,
-      body: saida.body,
-      css: saida.css || "",
-      transparent: true,
-      track: TRACK_TRANSICAO,
-    };
-  });
 
-  const overlays = (montagem.overlays || []).map((o, i) => {
-    const mod = OVERLAYS[o.nome];
-    if (!mod) {
-      throw new Error(
-        `overlay ${i + 1}: "${o.nome}" não existe. Disponíveis: ${Object.keys(OVERLAYS).join(", ")}`,
-      );
-    }
-    const dur = +Number(o.dur ?? 1.6).toFixed(2);
-    const start = +Number(o.em ?? 0).toFixed(2);
-    const id = `o${String(i + 1).padStart(2, "0")}`;
-    const saida = mod.montar({ id, dur, valores: o.valores || {} });
-    return {
-      id,
-      bloco: `overlay:${o.nome}`,
-      start,
-      dur,
-      body: saida.body,
-      css: saida.css || "",
-      transparent: true,
-      track: TRACK_OVERLAY,
-    };
-  });
+    if (!ehAt2) temposEntrada.push(numVal);
 
-  // narração: confere se cada bloco começa perto de uma cena (tempo de fala ≠ tempo de corte)
-  const narracao = montagem.narracao || [];
-  for (const n of narracao) {
-    if (n.em === undefined) continue;
-    const perto = cenas.some((c) => Math.abs(c.start - n.em) < 0.6);
-    if (!perto) {
-      console.log(
-        `[montagem] narração "${n.src}" começa em ${n.em}s sem cena começando por perto`,
-      );
-    }
-  }
-
-  const fimCenas = Math.max(...cenas.map((c) => c.start + c.dur), 0);
-  let total = +(montagem.total ?? fimCenas).toFixed(2);
-  if (total < fimCenas - 0.01) {
-    if (!cartaoEsticado) {
-      throw new Error(`total (${total}s) menor que a última cena (${fimCenas.toFixed(2)}s)`);
-    }
-    console.log(`[fim] total da montagem (${total}s) acompanha o cartão: ${fimCenas.toFixed(2)}s`);
-    total = +fimCenas.toFixed(2);
-  }
-
-  // transição fora da linha do tempo é erro silencioso: avisa
-  for (const t of transicoes) {
-    if (t.start < 0 || t.start + t.dur > total + 0.01) {
-      console.log(`[montagem] transição ${t.id} cai fora do vídeo (${t.start}s + ${t.dur}s)`);
-    }
-  }
-
-  /* a marcação presa ao texto vem com o som do gesto */
-  const sfx = [...(montagem.sfx || [])];
-  for (const c of cenas) {
-    if (!c.body || !c.body.includes("data-marca")) continue;
-    const marcas = c.body.matchAll(/data-marca(?![-\w])([^>]*)data-at="([\d.]+)"[^>]*data-dur="([\d.]+)"/g);
-    for (const m of marcas) {
-      const som = /data-marca-som="([^"]*)"/.exec(m[1])?.[1] ?? "assets/sfx/caneta.wav";
-      if (som === "0") continue;
-      const vol = Number(/data-marca-vol="([\d.]+)"/.exec(m[1])?.[1] ?? 0.16);
-      sfx.push({
-        src: som,
-        start: +(c.start + parseFloat(m[2])).toFixed(2),
-        vol: Number.isFinite(vol) ? vol : 0.16,
+    // 2. Conflito de CSS transform inline no mesmo elemento animado por GSAP
+    const styleMatch = attrsFull.match(/\bstyle="([^"]*)"/i);
+    if (styleMatch && /(?:^|;)\s*transform\s*:/i.test(styleMatch[1])) {
+      erros.push({
+        codigo: "CONFLITO_CSS_GSAP_TRANSFORM",
+        onde: id,
+        mensagem: `elemento <${m[1]}> combina CSS transform inline com animação GSAP (${anim}) — use data-rot ou wrapper`,
       });
     }
   }
 
-  if (escreverCatalogo) gerarCatalogo();
-  validarRitmo(cenas);
-  validarPoses(cenas, montagem.slug ?? null);
-
-  return {
-    title: montagem.titulo || "Sem título",
-    total,
-    formato,
-    scenes: [...cenas, ...transicoes, ...overlays].sort(
-      (a, b) => a.track - b.track || a.start - b.start,
-    ),
-    audio: montagem.audio || [],
-    sfx,
-    watermark: montagem.watermark || null,
-  };
+  // 3. Ritmo da cena (vazio inicial / cauda longa em cenas `livre`)
+  if (bloco === "livre" && temposEntrada.length > 0) {
+    const unicos = [...new Set(temposEntrada)].sort((a, b) => a - b);
+    const primeiro = unicos[0];
+    const segundo = unicos.find((v) => v > primeiro + 0.05);
+    const ultimo = unicos[unicos.length - 1];
+    if (segundo !== undefined && segundo - primeiro > 1.2) {
+      avisos.push({
+        codigo: "COMECO_VAZIO",
+        onde: id,
+        mensagem: `distância de ${(segundo - primeiro).toFixed(2)}s entre a 1ª e a 2ª entrada`,
+      });
+    }
+    if (dur - ultimo > 4.2 && !html.includes('class="fm"')) {
+      avisos.push({
+        codigo: "CAUDA_LONGA",
+        onde: id,
+        mensagem: `última entrada em ${ultimo}s deixa ${(dur - ultimo).toFixed(1)}s sem novas entradas`,
+      });
+    }
+  }
 }
 
-/* catálogo sempre atualizado: é a documentação que não envelhece */
-function gerarCatalogo() {
-  const linhas = [
-    "# Catálogo da biblioteca",
-    "",
-    "Gerado por `build/compilar.mjs` a cada build. Não editar à mão.",
-    "",
-    "## As cenas",
-    "",
-    "O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` (palco 2.5D / Infinite Canvas) e `custom` (composição HTML/GSAP sob medida).",
-    "",
-    "| Bloco | Quando usar | Duração | Obrigatórios | Opcionais | Não faz |",
-    "| --- | --- | --- | --- | --- | --- |",
-  ];
+function caixaAlturaEstimada(cx) {
+  if (cx.linhas && cx.linhas > 0) {
+    return cx.linhas * cx.tamanho * (cx.lh || 0.92);
+  }
+  const wDisp = cx.w ?? Math.max(cx.larguraTexto || 400, 1);
+  const numLinhas = cx.w ? Math.max(1, Math.ceil((cx.larguraTexto || 0) / Math.max(1, wDisp))) : 1;
+  return numLinhas * cx.tamanho * (cx.lh || LINHA_TOM.body);
+}
 
-  for (const [nome, mod] of Object.entries(CENAS)) {
-    const c = mod.contrato;
-    linhas.push(
-      `| \`${nome}\` | ${c.funcao} | ${c.duracao} | ${(c.obrigatorios || []).join(", ") || "—"} | ${(c.opcionais || []).join(", ") || "—"} | ${c.naoFaz || "—"} |`,
+function auditarCaixasTexto({ id, caixas, W, margemDir, estacoesMap, avisos }) {
+  // Estouro horizontal
+  for (const cx of caixas) {
+    const limiteW = cx.grupo && estacoesMap.has(cx.grupo)
+      ? estacoesMap.get(cx.grupo).w - 24
+      : W - margemDir;
+    const larguraReal = cx.w != null && cx.peca === "texto" ? cx.w : (cx.larguraTexto ?? 0);
+    if (cx.x + larguraReal > limiteW + 6) {
+      avisos.push({
+        codigo: "ESTOURO_HORIZONTAL",
+        onde: cx.grupo ? `${id}/${cx.grupo}` : id,
+        mensagem: `${cx.peca} "${cx.texto.slice(0, 36)}" alcança ${Math.round(cx.x + larguraReal)}px (limite útil ${Math.round(limiteW)}px)`,
+      });
+    }
+  }
+
+  // Sobreposição no mesmo grupo
+  const porGrupo = new Map();
+  for (const cx of caixas) {
+    const chave = cx.grupo || "__cena__";
+    if (!porGrupo.has(chave)) porGrupo.set(chave, []);
+    porGrupo.get(chave).push(cx);
+  }
+
+  for (const [grupo, lista] of porGrupo.entries()) {
+    for (let i = 0; i < lista.length; i += 1) {
+      const a = lista[i];
+      const ax1 = a.x;
+      const ax2 = a.x + (a.w != null && a.peca === "texto" ? a.w : (a.larguraTexto ?? 0));
+      const ay1 = a.y;
+      const ay2 = a.y + caixaAlturaEstimada(a);
+
+      for (let j = i + 1; j < lista.length; j += 1) {
+        const b = lista[j];
+        const bx1 = b.x;
+        const bx2 = b.x + (b.w != null && b.peca === "texto" ? b.w : (b.larguraTexto ?? 0));
+        const by1 = b.y;
+        const by2 = b.y + caixaAlturaEstimada(b);
+
+        const sobreX = Math.min(ax2, bx2) - Math.max(ax1, bx1);
+        const sobreY = Math.min(ay2, by2) - Math.max(ay1, by1);
+        if (sobreX > 8 && sobreY > 8) {
+          avisos.push({
+            codigo: "SOBREPOSICAO_TEXTO",
+            onde: grupo === "__cena__" ? id : `${id}/${grupo}`,
+            mensagem: `${a.peca} "${a.texto.slice(0, 26)}" pode colidir com ${b.peca} "${b.texto.slice(0, 26)}" (${Math.round(sobreX)}×${Math.round(sobreY)}px)`,
+          });
+        }
+      }
+    }
+  }
+}
+
+function auditarTruncamentoPecas(pecas, id, avisos) {
+  if (!Array.isArray(pecas)) return;
+  for (const p of pecas) {
+    if (!p || typeof p !== "object") continue;
+    if (p.tipo === "prompt" && p.texto) {
+      const w = Number(p.w ?? 880);
+      const util = Math.max(120, w - (p.enviar === false ? 130 : 210));
+      const est = larguraDe(String(p.texto), "mono", 28, 0);
+      if (est > util) {
+        avisos.push({
+          codigo: "TRUNCAMENTO_PROMPT",
+          onde: id,
+          mensagem: `prompt "${String(p.texto).slice(0, 36)}" (~${Math.round(est)}px) pode cortar na caixa útil de ${util}px`,
+        });
+      }
+    }
+    if (p.tipo === "terminal" && Array.isArray(p.linhas)) {
+      const w = Number(p.w ?? 780);
+      const fonte = Number(p.fonte ?? 28);
+      const util = Math.max(160, w - 96);
+      for (const l of p.linhas) {
+        if (!l?.texto) continue;
+        const est = larguraDe(String(l.texto), "mono", fonte, 0);
+        if (est > util) {
+          avisos.push({
+            codigo: "TRUNCAMENTO_TERMINAL",
+            onde: id,
+            mensagem: `linha de terminal "${String(l.texto).slice(0, 36)}" (~${Math.round(est)}px) pode cortar na largura útil de ${util}px`,
+          });
+        }
+      }
+    }
+    if (Array.isArray(p.pecas)) auditarTruncamentoPecas(p.pecas, id, avisos);
+    if (p.esquerda?.pecas) auditarTruncamentoPecas(p.esquerda.pecas, id, avisos);
+    if (p.direita?.pecas) auditarTruncamentoPecas(p.direita.pecas, id, avisos);
+  }
+}
+
+function contemFim(pecas = []) {
+  return Array.isArray(pecas) && pecas.some((p) => p?.tipo === "fim");
+}
+
+function prepararPecasComFim(pecas, dur, formato) {
+  return pecas.map((p) => {
+    if (p?.tipo === "fim") {
+      return { ...p, janela: p.janela ?? dur, formato: p.formato ?? formato };
+    }
+    return p;
+  });
+}
+
+export function compilarFilme(film, { kitDir = process.cwd(), verificarAssets = true } = {}) {
+  if (!film || !Array.isArray(film.cenas) || film.cenas.length === 0) {
+    throw new Error("Montagem inválida: informe ao menos uma cena em `cenas`");
+  }
+
+  const formato = QUADROS[film.formato] ? film.formato : "16:9";
+  const quadro = QUADROS[formato];
+  const { w: W, h: H } = quadro;
+  const fps = Number.isFinite(Number(film.fps)) ? Math.round(Number(film.fps)) : 30;
+  const slug = String(film.slug || "episodio").trim();
+  const titulo = String(film.titulo || slug);
+
+  const mapaPalavras = carregarPalavras(film, kitDir);
+  const erros = [];
+  const avisos = [];
+  const composicoes = new Map();
+  const itensTimeline = [];
+  const sfxAutomaticos = [];
+
+  let cursor = 0;
+
+  // 1. Cenas
+  for (let i = 0; i < film.cenas.length; i += 1) {
+    const cenaRaw = film.cenas[i];
+    const id = `s${String(i + 1).padStart(2, "0")}`;
+    const bloco = cenaRaw.bloco || "livre";
+    const modCena = CENAS[bloco];
+    if (!modCena) {
+      throw new Error(`Cena "${id}": bloco "${bloco}" não existe (use: ${Object.keys(CENAS).join(", ")})`);
+    }
+
+    let dur = Number(cenaRaw.dur);
+    if (!Number.isFinite(dur) || dur <= 0) {
+      throw new Error(`Cena "${id}": informe uma duração positiva em "dur"`);
+    }
+
+    // Estica cena com cartão final para o mínimo de leitura (MIN_JANELA)
+    if (bloco === "livre" && contemFim(cenaRaw.valores?.pecas) && dur < MIN_JANELA && !cenaRaw.forcarDur) {
+      dur = MIN_JANELA;
+    }
+
+    const start = +cursor.toFixed(2);
+    let valores = resolverAncorasRecursivo(cenaRaw.valores ?? {}, mapaPalavras, start, erros, id);
+    if (bloco === "livre" && contemFim(valores.pecas)) {
+      valores = { ...valores, pecas: prepararPecasComFim(valores.pecas, dur, formato) };
+    }
+
+    // Limpa filas acumuladas antes de montar a cena
+    caixasDaCena();
+    cssDePecas();
+
+    const prevCwd = process.cwd();
+    let saida;
+    try {
+      if (bloco === "custom" && path.resolve(prevCwd) !== path.resolve(kitDir)) {
+        process.chdir(kitDir);
+      }
+      saida = modCena.montar({ id, dur, valores, formato });
+    } finally {
+      if (process.cwd() !== prevCwd) process.chdir(prevCwd);
+    }
+
+    const cssPecas = cssDePecas();
+    const caixas = caixasDaCena();
+
+    const html = saida.rawTemplate
+      ? saida.rawTemplate
+      : criarTemplateHtml({
+          id,
+          dur,
+          W,
+          H,
+          transparent: Boolean(saida.transparent),
+          herdarEstilos: saida.herdarEstilos !== false,
+          css: [cssPecas, saida.css || ""].filter(Boolean).join("\n"),
+          body: saida.body || "",
+          scriptExtra: saida.script || "",
+        });
+
+    // Coleta sons automáticos de marcas em títulos (`data-marca-som`)
+    for (const m of html.matchAll(/data-at="([\d.]+)"[^>]*data-marca-som="([^"]+)"[^>]*data-marca-vol="([\d.]+)"/g)) {
+      const som = m[2];
+      if (som && som !== "0") {
+        sfxAutomaticos.push({
+          src: som,
+          start: +(start + Number(m[1])).toFixed(2),
+          vol: Number(m[3]) || 0.14,
+        });
+      }
+    }
+
+    auditarHtmlComposicao({ id, dur, html, bloco, erros, avisos });
+
+    const estacoesMap = new Map();
+    if (bloco === "canvas" && Array.isArray(valores.estacoes)) {
+      for (const est of valores.estacoes) {
+        if (est?.id) estacoesMap.set(est.id, { w: Number(est.w ?? 1200), h: Number(est.h ?? 680) });
+      }
+    }
+    auditarCaixasTexto({ id, caixas, W, margemDir: quadro.margemDir, estacoesMap, avisos });
+    if (bloco === "livre") auditarTruncamentoPecas(valores.pecas, id, avisos);
+    if (bloco === "canvas" && Array.isArray(valores.estacoes)) {
+      for (const est of valores.estacoes) auditarTruncamentoPecas(est.pecas, `${id}/${est.id}`, avisos);
+    }
+
+    composicoes.set(`compositions/${id}.html`, html);
+    itensTimeline.push({ id, src: `compositions/${id}.html`, start, dur, trackIndex: 1 });
+    cursor += dur;
+  }
+
+  const durTotal = +cursor.toFixed(2);
+
+  // 2. Transições
+  const transicoes = Array.isArray(film.transicoes) ? film.transicoes : [];
+  for (let i = 0; i < transicoes.length; i += 1) {
+    const t = transicoes[i];
+    const id = `t${String(i + 1).padStart(2, "0")}`;
+    const mod = TRANSICOES[t.nome];
+    if (!mod) {
+      throw new Error(`Transição "${id}": nome "${t.nome}" não existe (use: ${Object.keys(TRANSICOES).join(", ")})`);
+    }
+    const resEm = resolverTempoAncora(t.em, mapaPalavras, 0);
+    if (!resEm.ok || resEm.valor == null) {
+      erros.push({ codigo: "ANCORA_NAO_RESOLVIDA", onde: id, mensagem: resEm.motivo || "campo `em` inválido" });
+      continue;
+    }
+    const dur = Number(t.dur ?? 0.6);
+    const saida = mod.montar({ id, dur, valores: t.valores ?? {}, formato });
+    const html = criarTemplateHtml({
+      id,
+      dur,
+      W,
+      H,
+      transparent: true,
+      css: saida.css || "",
+      body: saida.body || "",
+      scriptExtra: saida.script || "",
+    });
+    auditarHtmlComposicao({ id, dur, html, bloco: null, erros, avisos });
+    composicoes.set(`compositions/${id}.html`, html);
+    itensTimeline.push({ id, src: `compositions/${id}.html`, start: resEm.valor, dur, trackIndex: 6 });
+  }
+
+  // 3. Overlays
+  const overlays = Array.isArray(film.overlays) ? film.overlays : [];
+  for (let i = 0; i < overlays.length; i += 1) {
+    const o = overlays[i];
+    const id = `o${String(i + 1).padStart(2, "0")}`;
+    const mod = OVERLAYS[o.nome];
+    if (!mod) {
+      throw new Error(`Overlay "${id}": nome "${o.nome}" não existe (use: ${Object.keys(OVERLAYS).join(", ")})`);
+    }
+    const resEm = resolverTempoAncora(o.em, mapaPalavras, 0);
+    if (!resEm.ok || resEm.valor == null) {
+      erros.push({ codigo: "ANCORA_NAO_RESOLVIDA", onde: id, mensagem: resEm.motivo || "campo `em` inválido" });
+      continue;
+    }
+    const dur = Number(o.dur ?? 2.4);
+    const saida = mod.montar({ id, dur, valores: o.valores ?? {}, formato });
+    const html = criarTemplateHtml({
+      id,
+      dur,
+      W,
+      H,
+      transparent: true,
+      css: saida.css || "",
+      body: saida.body || "",
+      scriptExtra: saida.script || "",
+    });
+    auditarHtmlComposicao({ id, dur, html, bloco: null, erros, avisos });
+    composicoes.set(`compositions/${id}.html`, html);
+    itensTimeline.push({ id, src: `compositions/${id}.html`, start: resEm.valor, dur, trackIndex: 7 });
+  }
+
+  // 4. Áudios (voz / trilha / SFX)
+  const audioTags = [];
+  const audioFiles = new Set();
+
+  const audiosPrincipais = Array.isArray(film.audio) ? film.audio : [];
+  for (let i = 0; i < audiosPrincipais.length; i += 1) {
+    const a = audiosPrincipais[i];
+    if (!a?.src) continue;
+    const resStart = resolverTempoAncora(a.start ?? 0, mapaPalavras, 0);
+    if (!resStart.ok) {
+      erros.push({ codigo: "ANCORA_NAO_RESOLVIDA", onde: a.id || `audio-${i + 1}`, mensagem: resStart.motivo });
+      continue;
+    }
+    const durAudio = Number.isFinite(Number(a.dur))
+      ? Number(a.dur)
+      : medirDuracaoAudio(path.resolve(kitDir, a.src));
+    const vol = a.vol ?? 1;
+    const lane = a.lane ?? (i + 2);
+    audioFiles.add(a.src);
+    audioTags.push(
+      `    <audio id="${a.id || `audio-${i + 1}`}" class="clip" src="${a.src}" data-start="${Number(resStart.valor ?? 0).toFixed(2)}" data-duration="${durAudio.toFixed(2)}" data-volume="${vol}" data-track-index="${lane}"></audio>`,
     );
   }
 
-  linhas.push("", "## Transições", "", "| Nome | Efeito | Duração |", "| --- | --- | --- |");
-  for (const [nome, mod] of Object.entries(TRANSICOES)) {
-    const c = mod.contrato;
-    linhas.push(`| \`${nome}\` | ${c.funcao} | ${c.duracao} |`);
+  const sfxLista = [...(Array.isArray(film.sfx) ? film.sfx : []), ...sfxAutomaticos];
+  for (let i = 0; i < sfxLista.length; i += 1) {
+    const fx = sfxLista[i];
+    if (!fx?.src) continue;
+    const resStart = resolverTempoAncora(fx.start ?? 0, mapaPalavras, 0);
+    if (!resStart.ok) {
+      erros.push({ codigo: "ANCORA_NAO_RESOLVIDA", onde: `fx-${i + 1}`, mensagem: resStart.motivo });
+      continue;
+    }
+    const durFx = Number.isFinite(Number(fx.dur))
+      ? Number(fx.dur)
+      : medirDuracaoAudio(path.resolve(kitDir, fx.src));
+    const vol = fx.vol ?? 0.3;
+    const fxId = `fx-${String(i + 1).padStart(2, "0")}`;
+    audioFiles.add(fx.src);
+    audioTags.push(
+      `    <audio id="${fxId}" class="clip" src="${fx.src}" data-start="${Number(resStart.valor ?? 0).toFixed(2)}" data-duration="${durFx.toFixed(2)}" data-volume="${vol}" data-track-index="${20 + i}"></audio>`,
+    );
   }
 
-  linhas.push("", "## Overlays", "", "| Nome | Efeito | Duração |", "| --- | --- | --- |");
-  for (const [nome, mod] of Object.entries(OVERLAYS)) {
-    const c = mod.contrato;
-    linhas.push(`| \`${nome}\` | ${c.funcao} | ${c.duracao} |`);
-  }
-  linhas.push(
-    "",
-    "## Peças (o desenho)",
-    "",
-    "| Peça | Quando usar | Aceita | Não faz |",
-    "| --- | --- | --- | --- |",
-  );
-  for (const [nome, mod] of Object.entries(PECAS)) {
-    const c = mod.contrato;
-    linhas.push(`| \`${nome}\` | ${c.funcao} | ${c.usa || "—"} | ${c.naoFaz || "—"} |`);
+  // 5. HTML principal (index.html)
+  const divsComposicao = itensTimeline
+    .map(
+      (item) => `      <div
+        id="${item.id}"
+        data-composition-id="${item.id}"
+        data-composition-src="${item.src}"
+        data-start="${item.start.toFixed(2)}"
+        data-duration="${item.dur.toFixed(2)}"
+        data-track-index="${item.trackIndex}"
+        data-track-kind="graphics"
+        data-width="${W}"
+        data-height="${H}"
+      ></div>`,
+    )
+    .join("\n");
+
+  const wmPos = formato === "9:16" ? "right:34px;top:64px" : "right:54px;bottom:46px";
+  const wmHtml = film.watermark
+    ? `\n      <div id="wm"><img src="${typeof film.watermark === "string" ? film.watermark : "assets/logomarca.png"}" alt="" /></div>`
+    : "";
+
+  const indexHtml = `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=${W}, height=${H}" />
+    <title>${titulo}</title>
+    <link rel="stylesheet" href="assets/film.css" />
+    <script src="assets/lib/gsap.min.js"></script>
+    <script src="assets/lib/kit-motor.js"></script>
+    <style>
+      html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; background: var(--bg); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+      #wm { position: absolute; ${wmPos}; width: 84px; height: 84px; opacity: 0.4; z-index: 900; pointer-events: none; }
+      #wm img { width: 100%; height: 100%; object-fit: contain; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="${durTotal.toFixed(2)}"
+      data-fps="${fps}"
+      data-width="${W}"
+      data-height="${H}"
+    >
+${divsComposicao}${wmHtml}
+${audioTags.length ? `\n${audioTags.join("\n")}\n` : ""}
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
+`;
+
+  // 6. Coleta e validação de assets locais referenciados
+  const todosHtmls = [indexHtml, ...composicoes.values()];
+  const assetsReferenciados = coletarAssetsTransitivos(todosHtmls, kitDir);
+
+  if (verificarAssets) {
+    for (const rel of assetsReferenciados) {
+      if (rel === "assets/lib/kit-motor.js") continue;
+      const abs = path.resolve(kitDir, rel);
+      if (!fs.existsSync(abs)) {
+        erros.push({
+          codigo: "ASSET_INEXISTENTE",
+          onde: rel,
+          mensagem: `arquivo local referenciado não existe: ${rel}`,
+        });
+      }
+    }
   }
 
-  linhas.push(
-    "",
-    "## Poses do personagem (assets/personagem)",
-    "",
-    "| Pose | O que a imagem mostra | Enquadramento | Nasceu em |",
-    "| --- | --- | --- | --- |",
-  );
-  for (const [nome, f] of Object.entries(FICHAS)) {
-    linhas.push(`| \`${nome}\` | ${f.ve} | ${f.enquadramento} | ${f.de} |`);
+  const mode = film.mode === "short" || film.mode === "long"
+    ? film.mode
+    : formato === "9:16" || durTotal <= 185
+      ? "short"
+      : "long";
+
+  const manifest = {
+    version: 1,
+    slug,
+    mode,
+    compositionEntry: "index.html",
+    outputFileName: `${slug}.mp4`,
+    audioFiles: [...audioFiles],
+    quality: film.quality || "looks",
+    workers: 4,
+    fps,
+    crf: Number.isFinite(Number(film.crf)) ? Math.round(Number(film.crf)) : 23,
+  };
+
+  return {
+    slug,
+    titulo,
+    formato,
+    W,
+    H,
+    fps,
+    durTotal,
+    indexHtml,
+    composicoes,
+    assetsReferenciados,
+    audioFiles: [...audioFiles],
+    manifest,
+    erros,
+    avisos,
+  };
+}
+
+export function gravarBuild(resultado, { kitDir = process.cwd(), outDir = kitDir, renderSource = false, slug = null } = {}) {
+  const destDir = path.resolve(outDir);
+  const compDir = path.join(destDir, "compositions");
+  fs.mkdirSync(compDir, { recursive: true });
+
+  // Limpa composições órfãs de builds anteriores para evitar falsos erros no lint/check
+  const esperados = new Set([...resultado.composicoes.keys()].map((k) => path.basename(k)));
+  for (const existing of fs.readdirSync(compDir)) {
+    if (existing.endsWith(".html") && !esperados.has(existing)) {
+      fs.rmSync(path.join(compDir, existing), { force: true });
+    }
   }
 
-  linhas.push(
-    "",
-    "Transição entra na montagem como `{ nome, em, dur }` e ocupa uma faixa própria,",
-    "por cima do corte. Ela nunca substitui o corte: cobre 0,4–0,7 s dele.",
-    "",
-    "Overlay entra como `{ nome, em, dur, valores }` e ocupa a faixa mais alta,",
-    "acima de cenas e transições.",
-    "",
-  );
+  fs.writeFileSync(path.join(destDir, "index.html"), resultado.indexHtml, "utf8");
+  const motorPath = path.join(destDir, "assets", "lib", "kit-motor.js");
+  fs.mkdirSync(path.dirname(motorPath), { recursive: true });
+  fs.writeFileSync(motorPath, codigoMotorCompartilhado(), "utf8");
+  for (const [relPath, html] of resultado.composicoes.entries()) {
+    const abs = path.join(destDir, relPath);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, html, "utf8");
+  }
 
-  writeFileSync("biblioteca/CATALOGO.md", linhas.join("\n"), "utf8");
+  let assetsCopiados = 0;
+  if (renderSource) {
+    for (const rel of resultado.assetsReferenciados) {
+      if (rel === "assets/lib/kit-motor.js") {
+        assetsCopiados += 1;
+        continue;
+      }
+      const srcAbs = path.resolve(kitDir, rel);
+      const dstAbs = path.resolve(destDir, rel);
+      if (!fs.existsSync(srcAbs)) continue;
+      if (srcAbs === dstAbs) continue;
+      fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
+      fs.copyFileSync(srcAbs, dstAbs);
+      assetsCopiados += 1;
+    }
+
+    const manifestFinal = {
+      ...resultado.manifest,
+      slug: slug || resultado.manifest.slug,
+      outputFileName: `${slug || resultado.manifest.slug}.mp4`,
+      createdAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(
+      path.join(destDir, "manifest.json"),
+      `${JSON.stringify(manifestFinal, null, 2)}\n`,
+      "utf8",
+    );
+  }
+
+  return {
+    outDir: destDir,
+    composicoesGravadas: resultado.composicoes.size,
+    assetsCopiados,
+  };
 }

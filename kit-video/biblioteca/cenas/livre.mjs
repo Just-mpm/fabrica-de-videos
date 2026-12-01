@@ -20,16 +20,63 @@ export const contrato = {
 const PADRAO = { titulo: 140, texto: 140, tag: 140, nota: 140, numero: 140, regua: 140, figura: null };
 
 /* margem segura por formato: 16:9 tem 1920 de largura, 9:16 tem 1080 */
-const MARGEM = { "16:9": 140, "9:16": 96 };
-const QUADRO = { "16:9": { w: 1920, h: 1080 }, "9:16": { w: 1080, h: 1920 } };
+const MARGEM = { "16:9": 140, "9:16": 108 };
+const QUADRO = {
+  "16:9": { w: 1920, h: 1080, top: 120, bottom: 100, right: 140 },
+  "9:16": { w: 1080, h: 1920, top: 292, bottom: 420, right: 180 },
+};
+
+const SEMPRE_ABSOLUTO = new Set(["fundo", "figura", "marcador", "fim"]);
+
+function temPosicaoExplicita(p) {
+  return ["x", "y", "left", "top", "right", "bottom"].some((k) => p[k] != null);
+}
 
 export function montar({ id, valores, formato = "16:9" }) {
-  const { pecas = [], moldura = false } = valores;
+  const { pecas = [], moldura = false, layout = null, pilha = null } = valores;
   const margem = MARGEM[formato] ?? 140;
-  const { w: W, h: H } = QUADRO[formato] ?? QUADRO["16:9"];
+  const q = QUADRO[formato] ?? QUADRO["16:9"];
+  const { w: W, h: H } = q;
+  const larguraUtil = W - margem - q.right;
 
   if (!Array.isArray(pecas) || pecas.length === 0) {
     throw new Error(`livre "${id}": peças vazia — informe ao menos uma peça`);
+  }
+
+  const usarPilha = layout === "pilha" || pilha === true || (pilha && typeof pilha === "object");
+
+  if (usarPilha) {
+    const cfg = pilha && typeof pilha === "object" ? pilha : {};
+    const sx = cfg.x ?? margem;
+    const sy = cfg.y ?? q.top;
+    const sw = cfg.w ?? (W - sx - q.right);
+    const gap = cfg.gap ?? (formato === "9:16" ? 32 : 24);
+    const alinhar = cfg.alinhar ?? "flex-start";
+    const justificar = cfg.justificar ?? "flex-start";
+
+    const absolutas = [];
+    const fluxo = [];
+    for (const p of pecas) {
+      if (SEMPRE_ABSOLUTO.has(p.tipo) || temPosicaoExplicita(p)) {
+        absolutas.push(p);
+      } else {
+        fluxo.push(p);
+      }
+    }
+
+    const htmlAbs = htmlDePecas(absolutas, { formato, larguraUtil });
+    const htmlFluxo = fluxo.length
+      ? `<div class="lv-pilha" style="position:absolute;left:${sx}px;top:${sy}px;width:${sw}px;display:flex;flex-direction:column;gap:${gap}px;align-items:${alinhar};justify-content:${justificar}">\n${htmlDePecas(fluxo, { formato, larguraUtil: sw })}\n</div>`
+      : "";
+
+    return {
+      body: `
+  <div id="root" class="hf-scene" data-composition-id="${id}" data-width="${W}" data-height="${H}">
+    ${moldura ? '<div class="moldura" data-layout-ignore></div>' : ""}
+${htmlAbs}
+${htmlFluxo}
+  </div>`,
+    };
   }
 
   const comMargem = pecas.map((p) => {
@@ -52,8 +99,8 @@ export function montar({ id, valores, formato = "16:9" }) {
   return {
     body: `
   <div id="root" class="hf-scene" data-composition-id="${id}" data-width="${W}" data-height="${H}">
-    ${moldura ? '<div class="moldura"></div>' : ""}
-${htmlDePecas(comMargem)}
+    ${moldura ? '<div class="moldura" data-layout-ignore></div>' : ""}
+${htmlDePecas(comMargem, { formato, larguraUtil })}
   </div>`,
   };
 }

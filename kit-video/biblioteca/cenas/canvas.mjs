@@ -159,7 +159,7 @@ function construirConectores(conectores, estacoes, pulsoGlobal) {
       return `
       <svg class="cv-conectores" data-layout-allow-overflow data-layout-ignore width="1" height="1" viewBox="0 0 1 1" style="overflow:visible;transform:translateZ(${geo.z}px)">
         ${trilha ? `<path d="${geo.d}" fill="none" stroke="${cor}" stroke-width="${Math.max(1.5, grossura - 1.5)}" stroke-dasharray="10 12" opacity="0.22" />` : ""}
-        <path d="${geo.d}" fill="none" stroke="${cor}" stroke-width="${grossura}" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),0.55))" data-at="${at}" data-anim="draw" data-dur="${dur}" />
+        <path d="${geo.d}" fill="none" stroke="${cor}" stroke-width="${grossura}" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" style="filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),0.55))" data-at="${at}" data-anim="draw" data-dur="${dur}" />
         <circle cx="${geo.p1.x.toFixed(1)}" cy="${geo.p1.y.toFixed(1)}" r="7" fill="${cor}" style="filter:drop-shadow(0 0 10px ${cor})" data-at="${Math.max(0, +(at - 0.1).toFixed(2))}" data-anim="pop" data-dur="0.32" />
         ${setaMarkup}
         ${cometaMarkup}
@@ -741,7 +741,31 @@ export function montar({ id, dur, valores = {}, formato = "16:9" }) {
     .map((est) => {
       const c = caixaEstacao(est);
       caixasDaCena();
-      const interno = htmlDePecas(est.pecas);
+      const usarPilha = est.layout === "pilha" || est.pilha === true || (est.pilha && typeof est.pilha === "object");
+      let interno = "";
+      if (usarPilha) {
+        const cfg = est.pilha && typeof est.pilha === "object" ? est.pilha : {};
+        const pad = Number.isFinite(cfg.pad) ? cfg.pad : 44;
+        const gap = Number.isFinite(cfg.gap) ? cfg.gap : 22;
+        const alinhar = cfg.alinhar ?? "flex-start";
+        const larguraEst = Math.max(200, c.w - pad * 2);
+        const absolutas = [];
+        const fluxo = [];
+        for (const p of est.pecas) {
+          if (["x", "y", "left", "top", "right", "bottom"].some((k) => p[k] != null)) {
+            absolutas.push(p);
+          } else {
+            fluxo.push(p);
+          }
+        }
+        const htmlAbs = absolutas.length ? htmlDePecas(absolutas, { formato, larguraUtil: c.w - 48 }) : "";
+        const htmlFluxo = fluxo.length
+          ? `<div class="cv-est-pilha" style="position:absolute;inset:${pad}px;display:flex;flex-direction:column;gap:${gap}px;align-items:${alinhar}">${htmlDePecas(fluxo, { formato, larguraUtil: larguraEst })}</div>`
+          : "";
+        interno = `${htmlAbs}\n${htmlFluxo}`;
+      } else {
+        interno = htmlDePecas(est.pecas, { formato, larguraUtil: c.w - 48 });
+      }
       const caixasEst = caixasDaCena();
       for (const cx of caixasEst) {
         caixasAcumuladas.push({ ...cx, grupo: est.id });
