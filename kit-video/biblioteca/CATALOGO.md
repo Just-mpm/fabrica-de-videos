@@ -2,13 +2,15 @@
 
 Gerado por `build/compilar.mjs` a cada build. Não editar à mão.
 
-## A cena
+## As cenas
 
-O kit tem um bloco só. Tudo o que aparece na tela é peça.
+O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` (palco 2.5D / Infinite Canvas) e `custom` (composição HTML/GSAP sob medida).
 
 | Bloco | Quando usar | Duração | Obrigatórios | Opcionais | Não faz |
 | --- | --- | --- | --- | --- | --- |
 | `livre` | a cena: peças soltas sobre o fundo escuro, na posição que o autor escolher | 2,4–15 s | pecas | moldura | HTML solto, peça que não existe, peça de texto sem x/y |
+| `canvas` | palco 2.5D / Infinite Canvas: layouts automáticos, conectores SVG com partículas, holofote de foco, minimapa HUD e câmera 3D com macros (mergulho, sobrevoo, revelacao, orbita) | 5–180 s (cena mista ou vídeo inteiro em plano-sequência) | estacoes | layout, camera, conectores, props, fundo, perspectiva, drift, dof, focoDestaque, pulso, minimapa, motionBlur, moldura | estação sem id, alvo de câmera inexistente, texto para leitura sem pouso da câmera |
+| `custom` | composição sob medida em HTML/CSS/GSAP (ou Canvas/WebGL) acoplada à timeline oficial do filme | 2–180 s | — | src, html, css, script, transparent, herdarEstilos, dados | misturar src e html juntos; depender de requestAnimationFrame fora da timeline GSAP |
 
 ## Transições
 

@@ -10,7 +10,17 @@
    permite usar a mesma peça solta na cena e dentro de um cartão.
 */
 
-export const px = (v) => (typeof v === "number" ? `${v}px` : String(v));
+export const px = (v) => {
+  if (typeof v === "number") return `${v}px`;
+  const s = String(v).trim();
+  if (/^-?\d+(?:\.\d+)?(?:\s+-?\d+(?:\.\d+)?){0,3}$/.test(s)) {
+    return s
+      .split(/\s+/)
+      .map((n) => (n === "0" ? "0px" : `${n}px`))
+      .join(" ");
+  }
+  return s;
+};
 
 export function attrs(p = {}) {
   const out = [];

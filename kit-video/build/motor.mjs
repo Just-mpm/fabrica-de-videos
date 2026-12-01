@@ -38,10 +38,15 @@ export function probe(src) {
 }
 
 /* ---------- runtime de uma cena (GSAP) ---------- */
-export function sceneScript(id, dur) {
+export function sceneScript(id, dur, scriptExtra = "", meta = {}) {
+  const W = meta.W ?? 1920;
+  const H = meta.H ?? 1080;
   return `
 (() => {
   const S = document.getElementById('root');
+  const dur = ${dur};
+  const W = ${W};
+  const H = ${H};
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out', duration: 0.6 } });
 
   const num = (v) => (v === undefined || v === '' ? NaN : parseFloat(v));
@@ -361,7 +366,7 @@ export function sceneScript(id, dur) {
 
   S.querySelectorAll('[data-at]').forEach((el) => run(el, 'at', 'anim', 'dur'));
   S.querySelectorAll('[data-at2]').forEach((el) => run(el, 'at2', 'anim2', 'dur2'));
-
+${scriptExtra ? `\n  // --- script da cena ---\n${scriptExtra}\n` : ""}
   // relógio mestre linear: um único tween de 0 → dur
   const clock = gsap.timeline({ paused: true });
   const drv = { p: 0 };
@@ -394,7 +399,12 @@ const ROOT_CSS = `    #root {
     }`;
 
 function shell(s, W = 1920, H = 1080) {
+  if (s.rawTemplate) {
+    return s.rawTemplate;
+  }
+
   const transparent = !!s.transparent;
+  const herdarEstilos = s.herdarEstilos !== false;
   let body = (s.body || "")
     .replace(/class="hf-scene is-dark"/, 'class="scene-dark"')
     .replace(/class="hf-scene"/, "");
@@ -420,13 +430,13 @@ function shell(s, W = 1920, H = 1080) {
     .replace(/data-anim2="(slam|slamRot|charsSlam)"/g, 'data-anim2="$1" data-layout-allow-overlap');
 
   return `<template>
-  <link rel="stylesheet" href="assets/film.css" />
+  ${herdarEstilos ? '<link rel="stylesheet" href="assets/film.css" />' : ""}
   <style>
 ${transparent ? TRANSPARENT_CSS : ROOT_CSS}
 ${s.css || ""}
   </style>
 ${body}
-  <script>${sceneScript(s.id, s.dur)}</script>
+  <script>${sceneScript(s.id, s.dur, s.script || "", { W, H })}</script>
 </template>
 `;
 }

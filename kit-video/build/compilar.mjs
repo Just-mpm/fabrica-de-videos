@@ -5,8 +5,10 @@
 
 import { writeFileSync, readFileSync } from "node:fs";
 
-/* uma cena, uma forma: `livre`. O desenho vem das peças. */
+/* três blocos de cena: `livre` (2D rápido), `canvas` (2.5D / Infinite Canvas) e `custom` (HTML/GSAP sob medida). */
 import * as livre from "../biblioteca/cenas/livre.mjs";
+import * as canvas from "../biblioteca/cenas/canvas.mjs";
+import * as custom from "../biblioteca/cenas/custom.mjs";
 
 import { PECAS, cssDePecas } from "../biblioteca/pecas/index.mjs";
 import { MIN_JANELA } from "../biblioteca/pecas/fim.mjs";
@@ -26,7 +28,7 @@ import * as carimbo from "../biblioteca/overlays/carimbo.mjs";
 import * as rabisco from "../biblioteca/overlays/rabisco.mjs";
 import * as faisca from "../biblioteca/overlays/faisca.mjs";
 
-const CENAS = { livre };
+const CENAS = { livre, canvas, custom };
 const TRANSICOES = { scan, tinta, circulo, faixa, cortina };
 const OVERLAYS = { "barra-progresso": barraProgresso, canto, marca, carimbo, rabisco, faisca };
 
@@ -114,14 +116,17 @@ function resolverAt(objeto, mapa, id, caminho, base) {
       ]),
     );
   }
-  /* listas dentro da peça (linhas do ranking, itens do checklist, marcos do
-     eixo) também aceitam palavra: cada linha pode entrar na palavra em que o
-     número dela é dito, em vez de todas entrarem no ritmo fixo da peça. */
+  /* listas e sub-objetos dentro da peça/prop (linhas do ranking, itens do checklist,
+     marcos do eixo, props[*].peca) também aceitam ancoragem por palavra. */
   for (const [campo, valor] of Object.entries(saida)) {
-    if (!Array.isArray(valor)) continue;
-    saida[campo] = valor.map((item, i) =>
-      resolverAt(item, mapa, id, `${caminho}.${campo}[${i}]`, base),
-    );
+    if (campo === "t") continue;
+    if (Array.isArray(valor)) {
+      saida[campo] = valor.map((item, i) =>
+        resolverAt(item, mapa, id, `${caminho}.${campo}[${i}]`, base),
+      );
+    } else if (valor && typeof valor === "object") {
+      saida[campo] = resolverAt(valor, mapa, id, `${caminho}.${campo}`, base);
+    }
   }
   return saida;
 }
@@ -174,10 +179,14 @@ function resolverValores(valores, mapa, id, base = 0) {
     );
   }
   for (const [campo, valor] of Object.entries(saida)) {
-    if (campo === "t" || !Array.isArray(valor)) continue;
-    saida[campo] = valor.map((item, i) =>
-      resolverAt(item, mapa, id, `${campo}[${i}]`, base),
-    );
+    if (campo === "t") continue;
+    if (Array.isArray(valor)) {
+      saida[campo] = valor.map((item, i) =>
+        resolverAt(item, mapa, id, `${campo}[${i}]`, base),
+      );
+    } else if (valor && typeof valor === "object") {
+      saida[campo] = resolverAt(valor, mapa, id, campo, base);
+    }
   }
   return saida;
 }
@@ -185,16 +194,20 @@ function resolverValores(valores, mapa, id, base = 0) {
 /* ---------- ritmo: o guia virando teste ---------- */
 function validarRitmo(cenas) {
   if (!cenas.length) return;
-  const durs = cenas.map((c) => c.dur).sort((a, b) => a - b);
-  const mediana = durs[Math.floor(durs.length / 2)];
-  if (mediana < 3.5) console.log(`[ritmo] corte mediano em ${mediana.toFixed(1)}s — guia: 5–8s`);
-  if (mediana > 9) console.log(`[ritmo] corte mediano em ${mediana.toFixed(1)}s — guia: 5–8s`);
+  const temPlanoSequencia = cenas.some((c) => c.bloco === "canvas" || c.bloco === "custom");
+  if (!temPlanoSequencia) {
+    const durs = cenas.map((c) => c.dur).sort((a, b) => a - b);
+    const mediana = durs[Math.floor(durs.length / 2)];
+    if (mediana < 3.5) console.log(`[ritmo] corte mediano em ${mediana.toFixed(1)}s — guia: 5–8s`);
+    if (mediana > 9) console.log(`[ritmo] corte mediano em ${mediana.toFixed(1)}s — guia: 5–8s`);
+  }
 
   cenas.forEach((c) => {
-    if (c.dur < 2.4) console.log(`[ritmo] ${c.id} dura ${c.dur}s (mínimo 2,4s)`);
-    if (c.dur > 15) console.log(`[ritmo] ${c.id} dura ${c.dur}s (máximo 15s)`);
+    const maxDur = CENAS[c.bloco]?.contrato?.durMax ?? 15;
+    if (c.dur < 2.4 && c.bloco === "livre") console.log(`[ritmo] ${c.id} dura ${c.dur}s (mínimo 2,4s)`);
+    if (c.dur > maxDur) console.log(`[ritmo] ${c.id} dura ${c.dur}s (máximo ${maxDur}s para ${c.bloco})`);
     const entradas = (c.body.match(/data-at=/g) || []).length;
-    if (c.dur > 8 && entradas < 3) {
+    if (c.bloco === "livre" && c.dur > 8 && entradas < 3) {
       console.log(`[ritmo] ${c.id}: ${c.dur}s com ${entradas} entrada(s) — risco de tela parada`);
     }
   });
@@ -275,6 +288,8 @@ function validarCaixas(cena, medidas) {
     for (let j = i + 1; j < itens.length; j += 1) {
       const a = itens[i];
       const b = itens[j];
+      /* estações distintas no canvas 2.5D não colidem entre si */
+      if ((a.m.grupo || "") !== (b.m.grupo || "")) continue;
       /* um já saiu quando o outro entrou */
       if (a.ate <= b.de || b.ate <= a.de) continue;
       const larg = Math.min(a.c.right, b.c.right) - Math.max(a.c.left, b.c.left);
@@ -335,7 +350,8 @@ function ajustarCartaoFinal(montagem) {
   return { cenas, esticado: janela > atual };
 }
 
-export function compilar(montagem) {
+export function compilar(montagem, opcoes = {}) {
+  const { escreverCatalogo = true } = opcoes;
   const cenas = [];
   const mapa = mapaDeFala(montagem.fala || []);
   let cursor = 0;
@@ -376,7 +392,7 @@ export function compilar(montagem) {
     caixasDaCena(); // idem para as medidas de texto
     const saida = mod.montar({ id, dur, valores, formato });
     validarCaixas({ id, start }, caixasDaCena());
-    const body = ancorarNoCorte(saida.body);
+    const body = saida.rawTemplate ? "" : ancorarNoCorte(saida.body);
     validarLeitura({ id, dur, body });
     const cssPecas = cssDePecas();
     cenas.push({
@@ -386,6 +402,9 @@ export function compilar(montagem) {
       dur,
       body,
       css: [saida.css || "", cssPecas].filter(Boolean).join("\n"),
+      script: saida.script || "",
+      rawTemplate: saida.rawTemplate || null,
+      herdarEstilos: saida.herdarEstilos !== false,
       transparent: !!saida.transparent,
       track: TRACK_CENA,
     });
@@ -485,7 +504,7 @@ export function compilar(montagem) {
     }
   }
 
-  gerarCatalogo();
+  if (escreverCatalogo) gerarCatalogo();
   validarRitmo(cenas);
   validarPoses(cenas, montagem.slug ?? null);
 
@@ -509,9 +528,9 @@ function gerarCatalogo() {
     "",
     "Gerado por `build/compilar.mjs` a cada build. Não editar à mão.",
     "",
-    "## A cena",
+    "## As cenas",
     "",
-    "O kit tem um bloco só. Tudo o que aparece na tela é peça.",
+    "O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` (palco 2.5D / Infinite Canvas) e `custom` (composição HTML/GSAP sob medida).",
     "",
     "| Bloco | Quando usar | Duração | Obrigatórios | Opcionais | Não faz |",
     "| --- | --- | --- | --- | --- | --- |",

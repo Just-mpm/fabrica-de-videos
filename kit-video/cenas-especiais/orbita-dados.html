@@ -1,0 +1,177 @@
+<template>
+  <link rel="stylesheet" href="assets/film.css" />
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(960px 620px at 50% 48%, rgba(var(--blue-rgb), 0.32), transparent 68%),
+        radial-gradient(640px 440px at 50% 50%, rgba(var(--cyan-rgb), 0.14), transparent 60%);
+      font-family: var(--body);
+      color: var(--ink);
+    }
+    .orb-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1100px;
+    }
+    .orb-svg {
+      position: absolute;
+      width: 1120px;
+      height: 1120px;
+      pointer-events: none;
+    }
+    .orb-center {
+      position: relative;
+      z-index: 4;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 46px 60px;
+      max-width: calc(100% - 96px);
+      box-sizing: border-box;
+      border-radius: var(--r-lg);
+      background: linear-gradient(160deg, rgba(var(--panel-2-rgb), 0.9), rgba(var(--panel-rgb), 0.94));
+      border: 2px solid rgba(var(--cyan-rgb), 0.65);
+      box-shadow:
+        0 0 60px rgba(var(--cyan-rgb), 0.24),
+        0 28px 64px rgba(var(--shadow-rgb), 0.65);
+    }
+    .orb-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 28px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .orb-title {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(64px, 6.2vw, 92px);
+      line-height: 0.96;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      color: var(--ink);
+      text-shadow: 0 0 22px rgba(var(--cyan-rgb), 0.35);
+    }
+    .orb-sub {
+      font-family: var(--body);
+      font-weight: 700;
+      font-size: 32px;
+      color: var(--ink-soft);
+      max-width: 720px;
+    }
+    .orb-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 8px;
+    }
+    .orb-chips .chip {
+      font-size: 28px;
+      padding: 12px 22px;
+    }
+  </style>
+  <div id="root" data-composition-id="{{ID}}" data-width="{{W}}" data-height="{{H}}">
+    <div class="vig"></div>
+    <div class="orb-wrap">
+      <svg class="orb-svg" viewBox="0 0 1120 1120" data-layout-allow-overflow data-layout-ignore>
+        <g id="anel-ext" style="transform-origin:560px 560px">
+          <circle cx="560" cy="560" r="470" fill="none" stroke="rgba(var(--line-rgb),0.26)" stroke-width="2" stroke-dasharray="14 14" />
+          <circle cx="560" cy="90" r="10" fill="var(--cyan)" />
+          <circle cx="1030" cy="560" r="8" fill="var(--lime)" />
+          <circle cx="90" cy="560" r="8" fill="var(--blue-l)" />
+        </g>
+        <g id="anel-mid" style="transform-origin:560px 560px">
+          <circle cx="560" cy="560" r="375" fill="none" stroke="rgba(var(--cyan-rgb),0.45)" stroke-width="3" stroke-dasharray="180 90 40 90" />
+          <circle cx="560" cy="185" r="7" fill="var(--cyan)" />
+          <circle cx="560" cy="935" r="7" fill="var(--cyan)" />
+        </g>
+        <g id="anel-in" style="transform-origin:560px 560px">
+          <circle cx="560" cy="560" r="290" fill="none" stroke="rgba(var(--lime-rgb),0.36)" stroke-width="2" stroke-dasharray="8 16" />
+        </g>
+        <circle id="pulso-1" cx="560" cy="560" r="220" fill="none" stroke="var(--cyan)" stroke-width="3" opacity="0" style="transform-origin:560px 560px" />
+        <circle id="pulso-2" cx="560" cy="560" r="220" fill="none" stroke="var(--lime)" stroke-width="2.5" opacity="0" style="transform-origin:560px 560px" />
+      </svg>
+
+      <div class="orb-center" id="orb-card">
+        <div class="orb-tag"><span class="dot"></span><span id="orb-tag-txt">BLOCO CUSTOM · HTML + GSAP</span></div>
+        <div class="orb-title" id="orb-title-txt">LIBERDADE TOTAL</div>
+        <div class="orb-sub" id="orb-sub-txt">Cenas sob medida acopladas à mesma timeline, áudio e identidade do kit</div>
+        <div class="orb-chips" id="orb-chips">
+          <span class="chip cyan">GSAP PURO</span>
+          <span class="chip violet">SVG / CANVAS</span>
+          <span class="chip">100% SEEK-SAFE</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const S = document.getElementById('root');
+      const dur = {{DUR}};
+      const dados = window.__sceneData || {};
+
+      if (dados.tag) S.querySelector('#orb-tag-txt').textContent = dados.tag;
+      if (dados.titulo) S.querySelector('#orb-title-txt').textContent = dados.titulo;
+      if (dados.sub) S.querySelector('#orb-sub-txt').textContent = dados.sub;
+
+      const tl = gsap.timeline({ paused: true });
+
+      // Entrada imediata em t=0 (frame 0 nunca fica vazio)
+      tl.fromTo('#orb-card',
+        { scale: 0.92, y: 18, opacity: 0.85 },
+        { scale: 1, y: 0, opacity: 1, duration: 0.8, ease: 'power3.out' },
+        0
+      );
+      tl.fromTo('#orb-chips .chip',
+        { y: 16, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.55, stagger: 0.14, ease: 'back.out(1.4)' },
+        0.55
+      );
+
+      // Órbitas contínuas em contra-fase durante toda a cena
+      tl.fromTo('#anel-ext', { rotation: 0 }, { rotation: 72, duration: dur, ease: 'none' }, 0);
+      tl.fromTo('#anel-mid', { rotation: 0 }, { rotation: -120, duration: dur, ease: 'none' }, 0);
+      tl.fromTo('#anel-in', { rotation: 0 }, { rotation: 160, duration: dur, ease: 'none' }, 0);
+
+      // Pulsos de radar espaçados ao longo da cena
+      tl.fromTo('#pulso-1',
+        { scale: 0.85, opacity: 0.7 },
+        { scale: 2.35, opacity: 0, duration: 2.1, ease: 'power2.out' },
+        0.4
+      );
+      tl.fromTo('#pulso-2',
+        { scale: 0.85, opacity: 0.65 },
+        { scale: 2.35, opacity: 0, duration: 2.1, ease: 'power2.out' },
+        Math.min(dur * 0.48, 2.6)
+      );
+
+      // Respiração leve no cartão central
+      tl.to('#orb-card', { y: -8, duration: dur * 0.5, ease: 'sine.inOut' }, 0.9);
+      tl.to('#orb-card', { y: 0, duration: dur * 0.35, ease: 'sine.inOut' }, 0.9 + dur * 0.5);
+
+      const clock = gsap.timeline({ paused: true });
+      const drv = { p: 0 };
+      clock.to(drv, {
+        p: 1,
+        duration: dur,
+        ease: 'none',
+        onUpdate() { tl.time(drv.p * dur, false); }
+      }, 0);
+
+      window.__timelines['{{ID}}'] = clock;
+    })();
+  </script>
+</template>

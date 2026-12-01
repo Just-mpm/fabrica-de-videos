@@ -251,3 +251,24 @@ export const PECAS = {
 ```
 
 O `CATALOGO.md` passa a listá-la no próximo build. Não edite o catálogo à mão.
+
+---
+
+## 3. Boas práticas para cenas `canvas` (2.5D) e `custom` (HTML/GSAP)
+
+### No bloco `canvas` (Infinite Canvas 2.5D v2.1)
+
+- **Leitura acontece no pouso:** ângulos inclinados (`rx`/`ry`) e *motion blur* são para o voo e a chegada; sempre assente a câmera plana (`rx: 0, ry: 0`) por ≥ 1 s onde o espectador precisa ler texto. Os macros (`estilo: "mergulho" | "sobrevoo" | "orbita" | "revelacao"`) já garantem o pouso plano automaticamente.
+- **Mapas grandes sem calculadora:** com 4–12 estações, declare `layout: "grade" | "trilha" | "espiral"`, `conectores: "auto"` e opcionalmente `camera: "auto"` para gerar coordenadas, trilhas e voos em uma linha. Se uma estação especial precisar de posição exata, basta escrever `x`/`y`/`z` nela — os valores manuais sempre vencem o layout automático.
+- **Partículas, holofote e minimapa:** `pulso` (cometas nos conectores) e `focoDestaque` (borda viva na estação em foco) vêm ligados por padrão (`false` desliga). Para vídeos explicativos com muitas estações, ative `minimapa: true` — ele fica fora do `.cv-stage` (sem motion blur nem distorção 3D) e desaparece sozinho quando a câmera abre em `alvo: "geral"`.
+- **Mantenha `.cv-world` limpo:** nunca adicione `filter`, `opacity < 1` ou `overflow: hidden` no container `.cv-world` (isso achata `preserve-3d`). O *motion blur* de viagem vive na lente (`.cv-stage`) e o *Depth of Field* (`--dof`) vive em cada estação individual.
+- **Orçamento do eixo Z:** evite aproximar uma estação além de ~60% da `perspectiva` (padrão `1100px`) — o compilador avisa no build se passar do limite.
+- **Use `alvo` por nome (ou `"geral"`):** em vez de calcular deslocamentos manuais, aponte `alvo: "est-2"` para a câmera centralizar a estação automaticamente em 16:9 e 9:16.
+- **Sincronia com a fala:** `at: "palavra"` funciona tanto nas peças dentro das estações quanto nas pernas da `camera` (incluindo macros) e nos `conectores` SVG.
+
+### No bloco `custom` (Escape Hatch HTML/GSAP)
+
+- **100% determinístico (seek-safe):** toda animação precisa rodar dentro da timeline pausada `tl` ligada ao relógio linear em `window.__timelines[id]`. Nunca use `requestAnimationFrame`, `setInterval` ou `transition` CSS.
+- **Placeholders automáticos em arquivos `src`:** composições externas em `cenas-especiais/*.html` podem usar `{{ID}}`, `{{DUR}}`, `{{W}}`, `{{H}}` e ler parâmetros passados via `valores.dados` em `window.__sceneData`.
+- **Respeite a paleta do canal:** inclua `<link rel="stylesheet" href="assets/film.css" />` (ou mantenha `herdarEstilos: true` no modo inline) e use sempre os tokens (`--bg`, `--panel`, `--cyan`, `--lime`, `--ink`) para a cena artesanal parecer parte nativa do mesmo filme.
+

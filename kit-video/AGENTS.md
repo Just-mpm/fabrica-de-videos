@@ -17,12 +17,15 @@ Um kit de vídeo narrado em HyperFrames. A montagem é dados; a biblioteca é c�
 ```
 montagem/*.mjs        ← o vídeo (única coisa que muda por vídeo)
 biblioteca/
-  cenas/livre.mjs     ← a única cena: lista de peças com posição e tempo
+  cenas/livre.mjs     ← cena 2D ágil no quadro fixo (peças posicionadas)
+  cenas/canvas.mjs    ← cena 2.5D / Infinite Canvas (estações, conectores SVG, câmera 3D)
+  cenas/custom.mjs    ← escape hatch: composição HTML/CSS/GSAP sob medida
   pecas/*.mjs         ← 53 peças: tudo o que aparece na tela (inclui `fim`, o cartão final)
   transicoes/*.mjs    ← 5 transições (scan, tinta, circulo, faixa, cortina)
   overlays/*.mjs      ← 6 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca)
   som.mjs             ← nível de cada efeito medido do arquivo (não chutado)
   personagem.mjs      ← fichário das poses do personagem
+cenas-especiais/      ← composições artesanais carregadas pelo bloco `custom`
 assets/               ← film.css, fontes, personagem, desenhos, SFX, áudio
   personagem/         ← poses recortadas do personagem (vazio no template)
   desenhos/           ← objeto ou aparelho gerado que uma peça usa (margem já recortada)
@@ -66,7 +69,7 @@ Versão fixa em todos os comandos: **0.9.46**. Não troque — versões acima fa
 | `film.css` com a paleta padrão | sua logomarca (`assets/logomarca.png`) |
 | fontes (Montserrat, Nunito, JetBrains Mono) | sua narração (`assets/audio/`) e sua trilha |
 | 15 efeitos sonoros + 7 do acervo | capturas de tela dos seus vídeos (`assets/imagens/`) |
-| 4 montagens de exemplo | — |
+| 5 montagens de exemplo (inclui `demo-canvas.mjs`) | — |
 
 ---
 
@@ -150,7 +153,11 @@ Sem a flag, o check cobra também a área segura do TikTok.
 
 ---
 
-## Montagem: a cena
+## Montagem: os três blocos de cena
+
+Você pode **misturar** `livre`, `canvas` e `custom` no mesmo vídeo (com as mesmas transições, overlays e áudio) — ou fazer um vídeo inteiro em um único plano-sequência `canvas`.
+
+### 1. Bloco `livre` (2D ágil no quadro fixo)
 
 ```js
 { bloco: "livre", dur: 6, valores: { pecas: [
@@ -162,14 +169,72 @@ Sem a flag, o check cobra também a área segura do TikTok.
 ] } }
 ```
 
-Regras:
+### 2. Bloco `canvas` (2.5D Motion Graphics / Infinite Canvas v2.1)
 
-- `pecas` é obrigatório e não pode ser vazio.
+Usa exatamente as mesmas 53 peças, agora distribuídas em **estações** num espaço 3D contínuo com paralaxe (`z`), **layouts automáticos**, conectores SVG com **partículas de energia (cometas)**, **holofote / borda viva** na estação em foco, **minimapa HUD** ao vivo, Depth of Field (`--dof`), motion blur direcional, micro-drift e **macros de câmera**.
+
+```js
+{ bloco: "canvas", dur: 18, valores: {
+    perspectiva: 1100,
+    layout: "grade",       // "grade" | "trilha" | "espiral" (calcula x, y, z; preserva manuais)
+    conectores: "auto",    // gera trilhas sequenciais sincronizadas com os voos da câmera
+    minimapa: true,        // radar HUD no canto inferior direito (some no "geral")
+    pulso: true,           // cometa luminoso nos conectores (ligado por padrão; false desliga)
+    focoDestaque: true,    // holofote / borda viva na estação ativa (ligado por padrão; false desliga)
+    fundo: { qual: "grade-infinita", opacidade: 0.9, z: -340 },
+    drift: true,           // respiração orgânica contínua nas pausas
+    dof: true,             // desfoca estações fora de foco ao pousar
+    motionBlur: true,      // rastro direcional nos voos rápidos
+    estacoes: [
+      { id: "e1", w: 1200, h: 640, moldura: true, pecas: [ /* ... */ ] },
+      { id: "e2", w: 1200, h: 640, moldura: true, pecas: [ /* ... */ ] },
+    ],
+    props: [
+      { x: 1480, y: 260, z: 180, forma: "anel", tamanho: 220, blur: 4 },
+    ],
+    camera: [
+      { alvo: "e1", estilo: "mergulho",  at: 0.25, dur: 1.15 },
+      { alvo: "e2", estilo: "sobrevoo",  at: 3.2,  dur: 2.0 },
+      { alvo: "geral", estilo: "revelacao", at: 14.0, dur: 1.6 },
+    ],
+} }
+```
+
+- **Layouts e Tour automáticos (`layout`, `conectores`, `camera`):** `layout: "grade" | "trilha" | "espiral"` posiciona estações automaticamente (mantendo qualquer `x`, `y` ou `z` manual). `conectores: "auto"` gera as trilhas entre elas, e `camera: "auto"` monta um tour completo com macros e encerramento em `"geral"` (ou declare `camera: [...]` manualmente).
+- **Macros de câmera (`estilo`):** `"mergulho"`, `"sobrevoo"`, `"revelacao"` e `"orbita"` expandem em pernas cinematográficas (chegada inclinada + pouso plano legível). Pernas manuais (`rx`, `ry`, `zoom`, `ease`) continuam 100% suportadas.
+- **Partículas (`pulso`) e Holofote (`focoDestaque`):** ligados por padrão; passe `false` para desligar na cena inteira (ou `pulso: false` num conector específico).
+- **Minimapa HUD (`minimapa`):** opt-in (`true` ou `{ posicao: "inferior-dir"|"inferior-esq"|"superior-dir"|"superior-esq", ocultarNoGeral: true, rotulo: "MAPA" }`). Em 9:16 respeita automaticamente a safe-zone inferior do Shorts.
+- `alvo` aceita o `id` de qualquer estação, `"geral"` (enquadra o mapa inteiro automaticamente) ou coordenadas manuais `x`/`y`.
+- `at` funciona em segundos **ou** em palavras da transcrição nas peças, nos conectores e nas pernas da `camera`.
+- Respeite o orçamento do eixo Z (`z` efetivo ≤ ~60% de `perspectiva`) e garanta pouso plano (≥ 1 s) onde houver leitura.
+
+### 3. Bloco `custom` (Escape Hatch HTML/CSS/GSAP)
+
+Para cenas artesanais que fogem do catálogo de peças (SVG procedural, Canvas 2D, WebGL ou GSAP sob medida), acopladas à mesma timeline, áudio e transições do kit:
+
+```js
+// Modo arquivo externo (recomendado para cenas elaboradas):
+{ bloco: "custom", dur: 6, valores: {
+    src: "cenas-especiais/orbita-dados.html",
+    dados: { titulo: "LIBERDADE TOTAL" },
+} }
+
+// Modo inline (rápido para experimentos curtos):
+{ bloco: "custom", dur: 5, valores: {
+    html: '<div id="meu-bloco">...</div>',
+    css: '#meu-bloco { color: var(--cyan); }',
+    script: "tl.fromTo('#meu-bloco', { opacity: 0 }, { opacity: 1, duration: 0.8 }, 0);",
+} }
+```
+
+Regras gerais de montagem:
+
+- Em `livre`, `pecas` é obrigatório e não pode ser vazio; em `canvas`, `estacoes` é obrigatório e cada estação precisa de `id` único; em `custom`, informe `src` ou `html`.
 - Cada peça precisa de `tipo`; o build falha com a lista de tipos válidos.
 - Peça de texto solta precisa de `x`/`y`; dentro de `grupo`, `linha` ou `cartao`, flui.
 - Título que ocupa duas linhas se escreve com `linhas: ["ninguém", "precisou"]` (um item por linha); `\n` dentro de `texto` é erro e o build falha.
 - `at: null` desliga a animação da peça (útil para conteúdo que anima junto com o cartão).
-- `moldura: true` desenha os cantos de HUD no quadro da cena.
+- `moldura: true` desenha os cantos de HUD no quadro da cena (ou moldura de painel na estação de `canvas`).
 - Não existe limite de cenas; o limite é editorial.
 
 # Personagem — o apresentador

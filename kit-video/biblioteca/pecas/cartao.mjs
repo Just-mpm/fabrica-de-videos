@@ -46,7 +46,7 @@ export function montar(p = {}) {
   const estilo = [
     posicionada(p) ? "position:absolute" : null,
     caixa(p),
-    `padding:${pad}`,
+    `padding:${px(pad)}`,
     "display:flex",
     `flex-direction:${layout === "linha" ? "row" : "column"}`,
     `align-items:${alinhar}`,
@@ -54,15 +54,15 @@ export function montar(p = {}) {
     // com uma linha dentro deixa o texto colado no topo.
     `justify-content:${justificar ?? (p.h != null && layout !== "linha" ? "center" : "flex-start")}`,
     gap ? `gap:${px(gap)}` : null,
-    borda != null ? `border-width:${px(borda)}` : null,
-    raio != null ? `border-radius:${px(raio)}` : null,
+    borda != null ? `--card-bw:${px(borda)};border-width:var(--card-bw)` : null,
+    raio != null ? `--card-r:${px(raio)};border-radius:var(--card-r)` : null,
     sombra === false ? "box-shadow:none" : typeof sombra === "string" ? `box-shadow:${sombra}` : null,
     estiloExtra,
   ].filter(Boolean);
 
   const conteudo = html != null ? html : htmlDePecas(pecas);
   const cantos = hud
-    ? ["tl", "tr", "bl", "br"].map((c) => `<span class="hud-corner ${c}"></span>`).join("")
+    ? ["tl", "tr", "bl", "br"].map((c) => `<span class="hud-corner ${c}" data-layout-ignore></span>`).join("")
     : "";
   const etiqueta = rotulo
     ? `<div class="card-rotulo" data-layout-ignore>${rotulo}</div>`
