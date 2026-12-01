@@ -228,7 +228,7 @@ export default {
   /* Trilha: o template não traz música. Coloque o seu arquivo em
      assets/audio/ e descomente.
   audio: [
-    { id: "trilha", src: "assets/audio/trilha.wav", start: 0, dur: 55.5, vol: 0.2, lane: 3 },
+    { id: "trilha", src: "assets/audio/trilha.mp3", start: 0, dur: 55.5, vol: 0.2, lane: 3 },
   ],
   */
 

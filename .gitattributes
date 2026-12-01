@@ -8,5 +8,6 @@
 *.jpeg binary
 *.wav binary
 *.mp3 binary
+*.flac binary
 *.mp4 binary
 *.woff2 binary

@@ -1,13 +1,18 @@
 # lixo de ferramentas
+.analyze/
 .ruff_cache/
 __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
 
-# vídeos renderizados (roteiro, thumbnails e youtube.md ficam versionados)
-videos/**/*.mp4
+# cópia de segurança de arquivo regenerado (o git já guarda cada versão)
+*.bak
+
+# produção dos vídeos: roteiro, thumbnail, MP4 e youtube.md são de cada vídeo,
+# não do kit. O repositório guarda o kit; a pasta existe no clone para a entrega.
+videos/*
+!videos/.gitkeep
 
 # caminhos dos MCPs desta máquina (gerado por setup.ps1)
-mcp.local.json
-mcp.local.json.tmp
+mcp.local.json*

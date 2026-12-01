@@ -87,7 +87,8 @@ O que fica fixo: `biblioteca/`, `assets/film.css`, `build/`, fontes, personagem,
 | Transcrição por palavra | `work/transcricoes/<vídeo>/01-gancho.transcript.json` | mesmo prefixo do WAV; **uma subpasta por vídeo** |
 | Tabela de leitura + JSON de fala | `py -3 ferramentas\palavras.py` gera `montagem/fala-<slug>.json` | tempos já somados |
 | Montagem do vídeo | `montagem/<slug>.mjs` | **o único arquivo que você cria** |
-| Trilha e efeitos | `assets/audio/`, `assets/sfx/` | os SFX já existem no kit |
+| Trilha musical | `assets/audio/trilha.mp3` | MP3 mono 128 kbps: 4 min ≈ 3,8 MB (o mesmo em WAV ≈ 23 MB) |
+| Efeitos | `assets/sfx/` | os 22 SFX já existem no kit, em WAV |
 | Render | `renders/<slug>.mp4` | saída do CLI; `renders/demos/` é só para demos |
 | Entrega | `videos/<slug>/` | **o MP4 sai de `renders/` e vai para cá** no fim |
 
@@ -114,7 +115,7 @@ O que fica fixo: `biblioteca/`, `assets/film.css`, `build/`, fontes, personagem,
      fala: [{ json: "montagem/fala-<slug>.json", em: 0 }],
      audio: [
        { id: "vo-01", src: "assets/audio/01-gancho.wav", start: 0, vol: 1.2, lane: 2 },
-       { id: "mus",   src: "assets/audio/trilha.wav", start: 0, dur: 55.5, vol: 0.2, lane: 3 },
+       { id: "mus",   src: "assets/audio/trilha.mp3", start: 0, dur: 55.5, vol: 0.2, lane: 3 },
      ],
      sfx: [efeito("assets/sfx/caneta.wav", 3.85, { alvo: -16 })],
    };
@@ -128,6 +129,7 @@ O que fica fixo: `biblioteca/`, `assets/film.css`, `build/`, fontes, personagem,
    Move-Item renders\<slug>.mp4 ..\videos\<slug>\<slug>.mp4
    ```
    Ali ficam só o que se entrega e o que não se refaz igual: o `youtube.md` (embalagem), as thumbnails e o `roteiro.md`. O `renders/` é saída do CLI, não acervo.
+   Nada disso entra no git (`videos/*`): a entrega é de um vídeo, não do kit. O repositório guarda o que serve de novo no próximo — peças, acervo de SFX, trilhas em MP3, poses e desenhos.
 
 ---
 

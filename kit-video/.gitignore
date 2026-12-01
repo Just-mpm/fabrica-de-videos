@@ -1,5 +1,7 @@
 node_modules/
 compositions/
+_snap/
+_baseline/
 .thumbnails/
 .waveform-cache/
 .ruff_cache/
@@ -16,9 +18,14 @@ renders/*
 !renders/demos/
 renders/demos/*
 !renders/demos/.gitkeep
-work/_*
-work/_*/
-work/prancha.*
+
+# work/ é a bancada de cada vídeo: transcrições, pranchas e rascunhos não são kit.
+# Os .gitkeep mantêm as pastas para o passo de transcrição seguir funcionando.
+work/*
+!work/.gitkeep
+!work/transcricoes/
+work/transcricoes/*
+!work/transcricoes/.gitkeep
 
 # saída padrão do palavras.py sem argumentos (o por-vídeo usa fala-<slug>.json)
 montagem/fala.json
@@ -26,14 +33,22 @@ montagem/fala.json
 # originais guardados antes do recorte
 assets/desenhos/_originais/
 
-# mídia pesada: narração, trilha, poses e capturas são suas, não do repositório.
-# Quer versionar? Apague as linhas abaixo.
+# Mídia: fica o acervo que se reaproveita em outros vídeos; a produção de cada
+# vídeo não entra. A primeira negação devolve as pastas ao git — sem ela o git
+# não desce e as negações de arquivo nunca seriam lidas.
 assets/audio/*
+!assets/audio/**/
+assets/audio/**/*
+
+# Narração é take local: o TTS não devolve o mesmo áudio duas vezes.
+# Trilha é acervo do canal: MP3 128 kbps é o que toca no vídeo; o WAV/FLAC
+# original fica no disco, como arquivo de trabalho.
+!assets/audio/**/trilha*.mp3
 !assets/audio/.gitkeep
+
+# Poses e capturas são suas — o template não distribui arte de terceiros.
+# Quer versionar? Apague as linhas abaixo.
 assets/personagem/*
 !assets/personagem/.gitkeep
 assets/imagens/*
 !assets/imagens/.gitkeep
-
-# bytecode do Python (ferramentas às vezes importam umas às outras)
-__pycache__/
