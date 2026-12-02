@@ -671,6 +671,19 @@ export function compilarFilme(film, { kitDir = process.cwd(), verificarAssets = 
       continue;
     }
     const dur = Number(o.dur ?? 2.4);
+    const aceitas = new Set([
+      ...(mod.contrato?.obrigatorios || []),
+      ...(mod.contrato?.opcionais || []),
+    ]);
+    if (aceitas.size > 0 && o.valores) {
+      for (const chave of Object.keys(o.valores)) {
+        if (!aceitas.has(chave)) {
+          console.warn(
+            `[overlay] ${id} (${o.nome}): prop "${chave}" ignorada — aceitas: ${[...aceitas].join(", ")}`,
+          );
+        }
+      }
+    }
     const saida = mod.montar({ id, dur, valores: o.valores ?? {}, formato });
     const html = criarTemplateHtml({
       id,

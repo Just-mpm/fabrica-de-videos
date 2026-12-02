@@ -37,6 +37,17 @@ function adaptarTemplateExterno(bruto, { id, dur, W, H, dados }) {
     .replace(/\{\{W\}\}/g, () => String(W))
     .replace(/\{\{H\}\}/g, () => String(H));
 
+  // Auto-corrige template externo que esqueceu data-composition-id no #root (evita subcomposição congelada no HyperFrames)
+  if (!/data-composition-id\s*=/.test(out)) {
+    console.warn(
+      `[custom] ${id}: template externo sem data-composition-id — injetado automaticamente no #root`,
+    );
+    out = out.replace(
+      /<div\b([^>]*\bid=["']root["'][^>]*)>/i,
+      `<div$1 data-composition-id="${id}" data-width="${W}" data-height="${H}">`,
+    );
+  }
+
   // Alinha data-composition-id e dimensões do quadro ativo (16:9 ou 9:16)
   out = out.replace(/data-composition-id="[^"]*"/, () => `data-composition-id="${id}"`);
   out = out.replace(/data-width="\d+"/, () => `data-width="${W}"`);
