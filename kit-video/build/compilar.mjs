@@ -70,28 +70,68 @@ function normalizarPalavra(s) {
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 }
 
-function carregarPalavras(film, kitDir) {
-  let bruto = film.palavras ?? null;
-  if (!bruto && typeof film.fala === "string" && film.fala.trim()) {
-    const arq = path.resolve(kitDir, film.fala);
-    if (fs.existsSync(arq)) {
-      const parsed = JSON.parse(fs.readFileSync(arq, "utf8"));
-      bruto = Array.isArray(parsed) ? parsed : (parsed.words ?? parsed.palavras ?? []);
-    }
-  }
-  if (!Array.isArray(bruto)) return new Map();
+function lerPalavrasDeArquivo(arq) {
+  const parsed = JSON.parse(fs.readFileSync(arq, "utf8"));
+  return Array.isArray(parsed) ? parsed : (parsed.words ?? parsed.palavras ?? []);
+}
 
+/* Aceita as três formas de declarar a transcrição:
+   - `fala: [{ json, em }]`  (um arquivo por bloco de narração, `em` = atraso do bloco)
+   - `fala: "caminho/fala.json"` (arquivo único, já com tempos absolutos)
+   - `palavras: [{ word, start }]` (lista inline) */
+function carregarPalavras(film, kitDir, erros = []) {
   const mapa = new Map();
-  for (const item of bruto) {
-    if (!item) continue;
-    const raw = item.word ?? item.palavra ?? item.texto ?? item.text;
-    const tempo = item.start ?? item.inicio ?? item.t;
-    if (raw == null || !Number.isFinite(Number(tempo))) continue;
-    const chave = normalizarPalavra(raw);
-    if (!chave) continue;
-    if (!mapa.has(chave)) mapa.set(chave, []);
-    mapa.get(chave).push(Number(tempo));
+  const lista = []; // ordem da transcrição, para casar por prefixo como antes
+
+  const adicionar = (bruto, offset = 0) => {
+    for (const item of bruto ?? []) {
+      if (!item) continue;
+      const raw = item.word ?? item.palavra ?? item.texto ?? item.text;
+      const tempo = item.start ?? item.inicio ?? item.t;
+      if (raw == null || !Number.isFinite(Number(tempo))) continue;
+      const chave = normalizarPalavra(raw);
+      if (!chave) continue;
+      const seg = Number(tempo) + offset;
+      if (!mapa.has(chave)) mapa.set(chave, []);
+      mapa.get(chave).push(seg);
+      lista.push({ chave, tempo: seg });
+    }
+  };
+
+  const carregarArquivo = (rel, offset = 0) => {
+    const arq = path.resolve(kitDir, rel);
+    if (!fs.existsSync(arq)) {
+      erros.push({
+        codigo: "FALA_INEXISTENTE",
+        onde: rel,
+        mensagem: `arquivo de transcrição não existe: ${rel}`,
+      });
+      return;
+    }
+    try {
+      adicionar(lerPalavrasDeArquivo(arq), offset);
+    } catch (erro) {
+      erros.push({
+        codigo: "FALA_INVALIDA",
+        onde: rel,
+        mensagem: `transcrição ilegível (${rel}): ${erro.message}`,
+      });
+    }
+  };
+
+  if (Array.isArray(film.palavras)) {
+    adicionar(film.palavras);
+  } else if (Array.isArray(film.fala)) {
+    for (const bloco of film.fala) {
+      if (!bloco?.json) continue;
+      carregarArquivo(bloco.json, Number(bloco.em) || 0);
+    }
+  } else if (typeof film.fala === "string" && film.fala.trim()) {
+    carregarArquivo(film.fala);
   }
+
+  for (const tempos of mapa.values()) tempos.sort((a, b) => a - b);
+  Object.defineProperty(mapa, "lista", { value: lista, enumerable: false });
   return mapa;
 }
 
@@ -119,7 +159,15 @@ export function resolverTempoAncora(valor, mapaPalavras, offsetCena = 0) {
   const chave = normalizarPalavra(m[1]);
   const indice = m[2] ? Math.max(1, Number(m[2])) - 1 : 0;
   const delta = m[3] ? Number(m[3]) : 0;
-  const lista = mapaPalavras.get(chave);
+  let lista = mapaPalavras.get(chave);
+  // se não existe a palavra exata, aceita começo de palavra ("transform" → "transformação")
+  if (!lista || lista.length <= indice) {
+    const aproximadas = (mapaPalavras.lista ?? [])
+      .filter((w) => w.chave.startsWith(chave))
+      .map((w) => w.tempo)
+      .sort((a, b) => a - b);
+    if (aproximadas.length > indice) lista = aproximadas;
+  }
   if (!lista || lista.length <= indice) {
     return { ok: false, motivo: `palavra "${txt}" não encontrada na transcrição` };
   }
@@ -130,10 +178,6 @@ export function resolverTempoAncora(valor, mapaPalavras, offsetCena = 0) {
 }
 
 const CHAVES_TEMPO = new Set(["at", "at2", "marcaAt"]);
-const CHAVES_FIM_T = new Set([
-  "avatar", "nome", "sub", "promessa", "slot", "play", "botao",
-  "onda1", "onda2", "onda3", "pulso1", "pulso2",
-]);
 
 function resolverAncorasRecursivo(no, mapaPalavras, offsetCena, erros, contexto, dentroDeT = false) {
   if (Array.isArray(no)) {
@@ -145,12 +189,8 @@ function resolverAncorasRecursivo(no, mapaPalavras, offsetCena, erros, contexto,
 
   const copia = {};
   for (const [k, v] of Object.entries(no)) {
-    if (k === "t" && v && typeof v === "object" && !Array.isArray(v)) {
-      copia[k] = resolverAncorasRecursivo(v, mapaPalavras, offsetCena, erros, `${contexto}.t`, true);
-      continue;
-    }
-
-    const ehTempo = CHAVES_TEMPO.has(k) || (dentroDeT && CHAVES_FIM_T.has(k));
+    // dentro de `t` toda string é um tempo da peça (artefato, estudio, sala, fusao...)
+    const ehTempo = CHAVES_TEMPO.has(k) || dentroDeT;
     if (ehTempo && typeof v === "string") {
       const res = resolverTempoAncora(v, mapaPalavras, offsetCena);
       if (!res.ok) {
@@ -162,7 +202,15 @@ function resolverAncorasRecursivo(no, mapaPalavras, offsetCena, erros, contexto,
       continue;
     }
 
-    copia[k] = resolverAncorasRecursivo(v, mapaPalavras, offsetCena, erros, `${contexto}.${k}`, false);
+    const objetoDeTempos = k === "t" && v && typeof v === "object" && !Array.isArray(v);
+    copia[k] = resolverAncorasRecursivo(
+      v,
+      mapaPalavras,
+      offsetCena,
+      erros,
+      `${contexto}.${k}`,
+      objetoDeTempos ? true : dentroDeT,
+    );
   }
   return copia;
 }
@@ -477,9 +525,9 @@ export function compilarFilme(film, { kitDir = process.cwd(), verificarAssets = 
   const slug = String(film.slug || "episodio").trim();
   const titulo = String(film.titulo || slug);
 
-  const mapaPalavras = carregarPalavras(film, kitDir);
   const erros = [];
   const avisos = [];
+  const mapaPalavras = carregarPalavras(film, kitDir, erros);
   const composicoes = new Map();
   const itensTimeline = [];
   const sfxAutomaticos = [];

@@ -2,8 +2,9 @@
    RESOLVEDOR MULTIPLATAFORMA DO HYPERFRAMES CLI
    Usa o binário local do workspace (AI Studio) quando disponível
    e cai para npx hyperframes (0.9.104+) no OpenCode local.
-   No comando `check`, ativa automaticamente `--caption-zone`
-   quando a composição compilada for vertical (9:16 / Shorts).
+   No comando `check`, ativa automaticamente `--caption-zone` e
+   `--safe-zone shorts` quando a composição compilada for vertical
+   (9:16 / Shorts), a menos que a flag já venha na linha de comando.
    ============================================================ */
 
 import fs from "node:fs";
@@ -60,8 +61,16 @@ export function executarHyperframes(args, { cwd = KIT_DIR } = {}) {
       ? path.resolve(cwd, finalArgs[1])
       : cwd;
     const formato = detectarFormatoComposicao(targetDir);
-    if (formato === "9:16" && !finalArgs.some((a) => a === "--caption-zone" || a.startsWith("--caption-zone="))) {
-      finalArgs.push("--caption-zone", "x0=0;y0=.79;x1=1;y1=1;severity=error");
+    if (formato === "9:16") {
+      const jaTem = (flag) => finalArgs.some((a) => a === flag || a.startsWith(`${flag}=`));
+      // a legendagem queima a faixa inferior: garante a zona da legenda
+      if (!jaTem("--caption-zone")) {
+        finalArgs.push("--caption-zone", "x0=0;y0=.79;x1=1;y1=1;severity=error");
+      }
+      // Shorts não é TikTok/Reels: sem isso o check cobra as três safe zones
+      if (!jaTem("--safe-zone")) {
+        finalArgs.push("--safe-zone", "shorts");
+      }
     }
   }
 

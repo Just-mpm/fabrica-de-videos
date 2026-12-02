@@ -27,6 +27,7 @@ biblioteca/
   personagem.mjs      ← fichário das poses do personagem
 cenas-especiais/      ← composições artesanais carregadas pelo bloco `custom`
 assets/               ← film.css, fontes, personagem, desenhos, SFX, áudio
+  lib/                ← gsap.min.js e kit-motor.js (runtime seek-safe, gerado pelo build)
   personagem/         ← poses recortadas do personagem (vazio no template)
   desenhos/           ← objeto ou aparelho gerado que uma peça usa (margem já recortada)
   imagens/            ← imagem solta (captura, arte de outro vídeo)
@@ -150,8 +151,10 @@ A montagem declara `formato: "9:16"` (sem declarar, é 16:9 — nada muda nos v�
 
 ### Comando de check para shorts
 
-**Sempre passe `--safe-zone shorts` no `check`.**
-Sem a flag, o check cobra também a área segura do TikTok.
+Não precisa passar flag: em 9:16 o `build/hf.mjs` já injeta `--safe-zone shorts`
+(e `--caption-zone`). Sem a safe zone, o check cobriria TikTok e Reels também.
+Para conferir contra outra plataforma, passe `--safe-zone tiktok` ou
+`--safe-zone reels` (o wrapper respeita a flag que já veio).
 
 ---
 

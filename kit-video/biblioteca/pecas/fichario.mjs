@@ -73,8 +73,12 @@ export function montar(p = {}) {
     .map((c, i) => {
       const q = typeof c.at === "number" ? c.at : null;
       const lugar = LUGAR[i % LUGAR.length];
-      return `<div class="fi-cartao" style="left:${lugar.x}%;top:${lugar.y}%;width:26%;transform:rotate(${lugar.rot}deg)"
-        ${q != null ? `data-at="${q}" data-anim="drop" data-dur="0.5"` : ""}>
+      const posicao = `left:${lugar.x}%;top:${lugar.y}%;width:26%`;
+      // Com animação, o GSAP manda na transform: a rotação vai por `data-rot`.
+      // Sem animação, a rotação fica no CSS e não há conflito.
+      const animacao = q != null ? ` data-rot="${lugar.rot}" data-at="${q}" data-anim="drop" data-dur="0.5"` : "";
+      const estilo = q != null ? posicao : `${posicao};transform:rotate(${lugar.rot}deg)`;
+      return `<div class="fi-cartao" style="${estilo}"${animacao}>
         <span class="fi-cartao-ic">${GLIFO[c.icone] ?? GLIFO.artigo}</span>
         <span class="fi-cartao-nome">${c.nome}</span>
       </div>`;

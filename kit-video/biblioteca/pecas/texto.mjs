@@ -65,7 +65,7 @@ export function montar(p = {}) {
       texto: texto.slice(0, 80),
       x: Number(posX),
       y: Number(posY),
-      w: p.w != null ? Number(p.w) : null,
+      w: p.w != null ? Number(p.w) : largura != null ? Number(largura) : null,
       tamanho: corpoPx,
       lh: Number(lineHeight ?? LINHA_TOM[tom] ?? 1.2),
       linhas: 0,
