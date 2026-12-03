@@ -12,7 +12,7 @@
 import { envolver } from "./base.mjs";
 import { prosa } from "../prosa.mjs";
 
-/* Piso de tempo de tela do cartão. O build (build/compilar.mjs) usa este número
+/* Piso de tempo de tela do cartão. O motor (motor/compilar.mjs) usa este número
    para esticar a última cena quando a narração termina colada no corte — sem
    isso o cartão herdava só a cauda do áudio (~1,6 s). */
 export const MIN_JANELA = 10;
@@ -204,9 +204,9 @@ export function montar(p = {}) {
     .fm-slot-topo{display:flex;align-items:center;gap:10px;height:62px;padding:0 26px;
       border-bottom:1px solid rgba(var(--line-rgb),.16);background:rgba(4,12,34,.28)}
     .fm-bola{width:11px;height:11px;border-radius:50%;background:rgba(var(--line-rgb),.45)}
-    .fm-slot-rot{margin-left:16px;font-family:var(--mono);font-size:26px;line-height:1;letter-spacing:.15em;
+    .fm-slot-rot{margin-left:16px;font-family:var(--mono);font-size:28px;line-height:1;letter-spacing:.12em;
       text-transform:uppercase;color:rgba(var(--ink-rgb),.85)}
-    .fm-slot-nota{margin-left:auto;font-family:var(--mono);font-size:26px;line-height:1;letter-spacing:.13em;
+    .fm-slot-nota{margin-left:auto;font-family:var(--mono);font-size:28px;line-height:1;letter-spacing:.10em;
       text-transform:uppercase;color:var(--cyan)}
     .fm-slot-corpo{position:absolute;left:0;right:0;top:62px;height:529px}
     .fm-arte{position:absolute;inset:0;overflow:hidden;

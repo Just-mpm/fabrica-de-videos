@@ -87,9 +87,9 @@ export function montar(p = {}) {
           </defs>
           ${titulo ? `<text x="30" y="36" font-family="JetBrains Mono" font-size="28" letter-spacing="1.2" fill="var(--ink-dim)">${titulo}</text>` : ""}
           ${linhasGrade}
-          <line x1="30" y1="${base}" x2="${w - 30}" y2="${base}" stroke="rgba(var(--line-rgb),.34)" stroke-width="2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${(at + 0.1).toFixed(2)}" data-anim="draw" data-dur="0.8"/>
+          <line x1="30" y1="${base}" x2="${w - 30}" y2="${base}" stroke="rgba(var(--line-rgb),.34)" stroke-width="2" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${(at + 0.1).toFixed(2)}" data-anim="draw" data-dur="0.8"/>
           ${area ? `<path d="${areaPath}" fill="url(#${id})" data-at="${(at + 1.0).toFixed(2)}" data-anim="fade" data-dur="0.8"/>` : ""}
-          <path d="${linha}" stroke="${cor}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${(at + 0.25).toFixed(2)}" data-anim="draw" data-dur="1.2" style="filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),.55))"/>
+          <path d="${linha}" stroke="${cor}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${(at + 0.25).toFixed(2)}" data-anim="draw" data-dur="1.2" style="filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),.55))"/>
           ${marcas}
           ${etiquetas}
           <text x="${(fim[0] + 14).toFixed(1)}" y="${(fim[1] - 18).toFixed(1)}" text-anchor="${fim[0] > w - 130 ? "end" : "start"}" font-family="Montserrat" font-weight="700" font-size="34" fill="var(--ink)" data-at="${(at + 1.15).toFixed(2)}" data-anim="fade" data-dur="0.4">${valores.at(-1)}${sufixo}</text>

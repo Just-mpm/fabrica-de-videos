@@ -69,7 +69,7 @@ export function montar(p = {}) {
     : "";
 
   return {
-    css: `.card-rotulo{position:absolute;left:22px;top:-13px;padding:0 10px;background:var(--bg);font-family:var(--body);font-weight:800;font-size:18px;letter-spacing:.16em;text-transform:uppercase;color:var(--cyan);white-space:nowrap}`,
+    css: `.card-rotulo{position:absolute;left:22px;top:-16px;padding:0 12px;background:var(--bg);font-family:var(--body);font-weight:800;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);white-space:nowrap}`,
     html: `<div class="${TONS[tom]}${classe ? ` ${classe}` : ""}" style="${estilo.join(";")}" ${entrada(p, { anim, at })}>${cantos}${etiqueta}${conteudo}</div>`,
   };
 }

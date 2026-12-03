@@ -86,8 +86,8 @@ export function montar(p = {}) {
     .cap-img{position:absolute;display:block;max-width:none}
     .cap-veu{position:absolute;inset:0;pointer-events:none}
     .cap-marca{position:absolute;border:2px solid;border-radius:10px;pointer-events:none}
-    .cap-rotulo{position:absolute;left:-2px;top:-34px;padding:2px 10px;border-radius:6px;border:1px solid;background:rgba(var(--bg-2-rgb),.92);font-family:var(--mono);font-size:17px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
-    .cap-legenda{padding:10px 18px 12px;font-family:var(--body);font-weight:600;font-size:17px;letter-spacing:.02em;color:var(--ink-dim);border-top:1px solid var(--line)}
+    .cap-rotulo{position:absolute;left:-2px;top:-46px;padding:4px 12px;border-radius:8px;border:1px solid;background:rgba(var(--bg-2-rgb),.92);font-family:var(--mono);font-size:28px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+    .cap-legenda{padding:12px 18px 14px;font-family:var(--body);font-weight:600;font-size:28px;letter-spacing:.02em;color:var(--ink-dim);border-top:1px solid var(--line)}
     `,
     html: envolver(p, corpo),
   };

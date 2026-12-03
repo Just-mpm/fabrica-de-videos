@@ -126,8 +126,8 @@ export function montar(p = {}) {
     .modelo-badge{margin-left:auto;font-family:var(--body);font-weight:800;font-size:15px;letter-spacing:.12em;text-transform:uppercase;border:1.5px solid;border-radius:var(--r-sm);padding:3px 10px 2px}
     .modelo-nome{position:relative;margin-top:auto;font-family:var(--display);font-weight:800;text-transform:uppercase;line-height:.94;letter-spacing:-.02em;white-space:nowrap}
     .modelo-fio{position:relative;height:3px;margin:18px 0 14px;border-radius:999px}
-    .modelo-papel{position:relative;font-family:var(--body);font-weight:600;font-size:24px;line-height:1.22;color:var(--ink-soft)}
-    .modelo-nota{position:relative;margin-top:8px;font-family:var(--body);font-weight:600;font-size:19px;line-height:1.3;color:var(--ink-dim)}
+    .modelo-papel{position:relative;font-family:var(--body);font-weight:600;font-size:28px;line-height:1.22;color:var(--ink-soft)}
+    .modelo-nota{position:relative;margin-top:8px;font-family:var(--body);font-weight:600;font-size:28px;line-height:1.3;color:var(--ink-dim)}
     .modelo-vazio .modelo-nome{opacity:.55}
     `,
     html: envolver(p, corpo),

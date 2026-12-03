@@ -22,19 +22,57 @@ export const px = (v) => {
   return s;
 };
 
+function escapeAttr(v) {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function ehPassoAnim(item) {
+  return Boolean(item && typeof item === "object" && (item.at !== undefined || item.anim !== undefined));
+}
+
+function limparPassosAnim(lista) {
+  return lista.map((s) => {
+    const out = {};
+    for (const k of [
+      "at", "anim", "dur", "ease", "to", "from", "rot", "rot0",
+      "origem", "escala", "cor", "alfa", "spread", "blur", "yde", "yto",
+    ]) {
+      if (s[k] !== undefined && s[k] !== null) out[k] = s[k];
+    }
+    return out;
+  });
+}
+
 export function attrs(p = {}) {
   const out = [];
+  if (p.id != null && String(p.id).trim()) out.push(`data-peca-id="${escapeAttr(String(p.id).trim())}"`);
   if (p.at != null) out.push(`data-at="${p.at}"`);
-  if (p.anim) out.push(`data-anim="${p.anim}"`);
+  if (p.anim) out.push(`data-anim="${escapeAttr(p.anim)}"`);
   if (p.dur != null) out.push(`data-dur="${p.dur}"`);
+  if (p.ease) out.push(`data-ease="${escapeAttr(p.ease)}"`);
   if (p.at2 != null) out.push(`data-at2="${p.at2}"`);
-  if (p.anim2) out.push(`data-anim2="${p.anim2}"`);
+  if (p.anim2) out.push(`data-anim2="${escapeAttr(p.anim2)}"`);
   if (p.dur2 != null) out.push(`data-dur2="${p.dur2}"`);
+  if (p.ease2) out.push(`data-ease2="${escapeAttr(p.ease2)}"`);
   if (p.to != null) out.push(`data-to="${p.to}"`);
   if (p.rot != null) out.push(`data-rot="${p.rot}"`);
   if (p.rot0 != null) out.push(`data-de="${p.rot0}"`);
-  if (p.origem) out.push(`data-origem="${p.origem}"`);
+  if (p.origem) out.push(`data-origem="${escapeAttr(p.origem)}"`);
   if (p.escala != null) out.push(`data-escala="${p.escala}"`);
+
+  const passosRaw = Array.isArray(p.passosAnim) && p.passosAnim.length > 0
+    ? p.passosAnim
+    : Array.isArray(p.passos) && p.passos.length > 0 && p.passos.every(ehPassoAnim)
+      ? p.passos
+      : null;
+  if (passosRaw) {
+    out.push(`data-passos="${escapeAttr(JSON.stringify(limparPassosAnim(passosRaw)))}"`);
+  }
+
   if (p.extras) out.push(String(p.extras));
   return out.join(" ");
 }
@@ -43,7 +81,12 @@ export function attrs(p = {}) {
    (null significa "não anima", undefined significa "usa o default") */
 export function entrada(p = {}, defaults = {}) {
   const out = { ...p };
-  for (const k of ["at", "anim", "dur", "at2", "anim2", "dur2", "to", "rot", "rot0", "origem", "escala"]) {
+  for (const k of [
+    "at", "anim", "dur", "ease",
+    "at2", "anim2", "dur2", "ease2",
+    "to", "rot", "rot0", "origem", "escala",
+    "passos", "passosAnim", "id",
+  ]) {
     if (out[k] === undefined && defaults[k] !== undefined) out[k] = defaults[k];
   }
   return attrs(out);

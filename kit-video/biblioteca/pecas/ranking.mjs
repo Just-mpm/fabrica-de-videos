@@ -68,22 +68,22 @@ export function montar(p = {}) {
 
   return {
     css: `
-    .rank-linha{position:relative;display:flex;align-items:center;gap:22px;padding:11px 14px;border-radius:12px}
+    .rank-linha{position:relative;display:flex;align-items:center;gap:22px;padding:11px 14px;border-radius:12px;max-width:100%}
     .rank-luz{position:absolute;inset:0;border-radius:12px;pointer-events:none;transform-origin:left center}
-    .rank-nome{position:relative;width:230px;flex:0 0 auto;font-family:var(--display);font-weight:700;font-size:31px;letter-spacing:-.01em;text-transform:uppercase;display:flex;align-items:baseline;gap:10px}
-    .rank-nota{font-family:var(--body);font-weight:600;font-size:18px;letter-spacing:0;text-transform:lowercase;color:var(--ink-dim)}
-    .rank-trilho{position:relative;flex:1;height:20px;border-radius:999px;background:rgba(var(--line-rgb),.10);overflow:hidden}
+    .rank-nome{position:relative;flex:0 1 30%;min-width:170px;max-width:300px;font-family:var(--display);font-weight:700;font-size:31px;letter-spacing:-.01em;text-transform:uppercase;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+    .rank-nota{font-family:var(--body);font-weight:600;font-size:28px;letter-spacing:0;text-transform:lowercase;color:var(--ink-dim)}
+    .rank-trilho{position:relative;flex:1;min-width:100px;height:20px;border-radius:999px;background:rgba(var(--line-rgb),.10);overflow:hidden}
     .rank-fill{height:100%;border-radius:999px;transform-origin:left center}
-    .rank-valor{position:relative;width:96px;flex:0 0 auto;text-align:right;font-family:var(--mono);font-weight:600;font-size:46px;line-height:1}
-    .rank-regua{height:1px;background:linear-gradient(90deg, rgba(var(--line-rgb),.28), rgba(var(--line-rgb),.06));margin:4px 14px 14px}
-    .rank-unidade{font-family:var(--body);font-weight:800;font-size:20px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);margin:0 14px 0 auto;text-align:right}
+    .rank-valor{position:relative;min-width:88px;flex:0 0 auto;text-align:right;font-family:var(--mono);font-weight:600;font-size:46px;line-height:1}
+    .rank-regua{height:1px;background:linear-gradient(90deg, rgba(var(--line-rgb),.28), rgba(var(--line-rgb),.06));margin:4px 14px 14px;max-width:100%}
+    .rank-unidade{font-family:var(--body);font-weight:800;font-size:28px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin:0 14px 0 auto;text-align:right}
     `,
     html: envolver(
       p,
-      `<div style="display:flex;flex-direction:column;gap:2px;width:${px(w)}" ${entrada(p, { anim, at: 0.1 })}>
-        ${titulo ? `<div class="tag" style="margin-bottom:14px">${titulo}</div>` : ""}
+      `<div style="display:flex;flex-direction:column;gap:2px;width:${px(w)};max-width:100%" ${entrada(p, { anim, at: 0.1 })}>
+        ${titulo ? `<div class="tag" style="margin-bottom:14px;font-size:29px">${titulo}</div>` : ""}
         ${corpo}${regua}${unidadeHtml}
-        ${legenda ? `<div data-layout-ignore class="rank-unidade" style="margin:10px 14px 0 14px;text-align:left;letter-spacing:.02em;font-family:var(--body);font-size:22px;text-transform:none;color:var(--ink-dim)">${legenda}</div>` : ""}
+        ${legenda ? `<div data-layout-ignore class="rank-unidade" style="margin:10px 14px 0 14px;text-align:left;letter-spacing:.02em;font-family:var(--body);font-size:28px;text-transform:none;color:var(--ink-dim)">${legenda}</div>` : ""}
       </div>`,
     ),
   };

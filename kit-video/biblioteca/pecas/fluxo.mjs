@@ -13,7 +13,7 @@ export const contrato = {
 function seta(at, cor) {
   return `<div style="flex:0 0 92px;display:grid;place-items:center;align-self:center">
       <svg viewBox="0 0 92 24" width="92" height="24" fill="none" stroke="${cor}" stroke-width="2" stroke-linecap="round">
-        <path d="M2 12H76" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${at.toFixed(2)}" data-anim="draw" data-dur="0.5"/>
+        <path d="M2 12H76" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${at.toFixed(2)}" data-anim="draw" data-dur="0.5"/>
         <path d="M68 5.6L78.4 12 68 18.4" data-at="${(at + 0.42).toFixed(2)}" data-anim="pop" data-dur="0.3"/>
       </svg>
     </div>`;
@@ -45,7 +45,7 @@ export function montar(p = {}) {
           </div>
           <div style="font-family:var(--body);font-weight:600;font-size:28px;line-height:1.15;color:${ativo ? "var(--ink)" : "var(--ink-soft)"}">${n.titulo ?? ""}</div>
         </div>
-        ${n.texto ? `<div style="font-family:var(--body);font-size:24px;line-height:1.3;color:var(--ink-dim)">${n.texto}</div>` : ""}
+        ${n.texto ? `<div style="font-family:var(--body);font-size:28px;line-height:1.3;color:var(--ink-dim)">${n.texto}</div>` : ""}
       </div>`;
 
     const ligacao = i < nos.length - 1 ? seta(at + i * 0.34 + 0.5, cor) : "";
@@ -55,7 +55,7 @@ export function montar(p = {}) {
   return {
     html: envolver(
       p,
-      `<div style="width:${px(w)};display:flex;align-items:stretch" ${entrada(p, { anim, at: 0.15 })}>${partes.join("")}</div>`,
+      `<div style="width:${px(w)};max-width:100%;display:flex;align-items:stretch" ${entrada(p, { anim, at: 0.15 })}>${partes.join("")}</div>`,
     ),
   };
 }

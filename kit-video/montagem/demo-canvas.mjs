@@ -15,7 +15,7 @@
      4. `livre`  — fechamento editorial
 
    Build:
-     node build/build.mjs montagem/demo-canvas.mjs
+     node motor/build.mjs montagem/demo-canvas.mjs
    ============================================================ */
 
 import { efeito } from "../biblioteca/som.mjs";
@@ -340,7 +340,7 @@ export default {
           {
             tipo: "texto",
             tom: "mono",
-            texto: "NODE BUILD/BUILD.MJS MONTAGEM/DEMO-CANVAS.MJS",
+            texto: "NODE MOTOR/BUILD.MJS MONTAGEM/DEMO-CANVAS.MJS",
             tamanho: 28,
             cor: "var(--cyan)",
             x: 130,

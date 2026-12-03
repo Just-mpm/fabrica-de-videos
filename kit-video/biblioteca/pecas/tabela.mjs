@@ -17,7 +17,7 @@ function celula(valor, { cabecalho = false, destaque = false, primeira = false, 
   const alinha = primeira || cabecalho ? "left" : "center";
 
   if (cabecalho) {
-    return `<div style="padding:6px 16px 18px;${fundo}${topo}font-family:var(--body);font-weight:800;font-size:20px;letter-spacing:.12em;text-transform:uppercase;color:${destaque ? "var(--cyan)" : "var(--ink-dim)"};text-align:${alinha}" data-at="${at}" data-anim="fade" data-dur="0.35">${valor ?? ""}</div>`;
+    return `<div style="padding:6px 16px 18px;${fundo}${topo}font-family:var(--body);font-weight:800;font-size:28px;letter-spacing:.08em;text-transform:uppercase;color:${destaque ? "var(--cyan)" : "var(--ink-dim)"};text-align:${alinha}" data-at="${at}" data-anim="fade" data-dur="0.35">${valor ?? ""}</div>`;
   }
 
   let conteudo;
@@ -79,9 +79,9 @@ export function montar(p = {}) {
   return {
     html: envolver(
       p,
-      `<div style="width:${px(w)};border-radius:var(--r-md);background:rgba(var(--panel-rgb),.72);border:1px solid var(--line);box-shadow:0 24px 60px rgba(var(--shadow-rgb),.45);padding:22px 12px 10px" ${entrada(p, { anim, at: 0.2 })}>
+      `<div style="width:${px(w)};max-width:100%;border-radius:var(--r-md);background:rgba(var(--panel-rgb),.72);border:1px solid var(--line);box-shadow:0 24px 60px rgba(var(--shadow-rgb),.45);padding:22px 12px 10px" ${entrada(p, { anim, at: 0.2 })}>
         <div style="display:grid;grid-template-columns:${grade};align-items:center">${cabecalho}${corpo}</div>
-        ${legenda ? `<div style="padding:14px 16px 6px;font-family:var(--body);font-weight:600;font-size:20px;color:var(--ink-dim)">${legenda}</div>` : ""}
+        ${legenda ? `<div style="padding:14px 16px 6px;font-family:var(--body);font-weight:600;font-size:28px;color:var(--ink-dim)">${legenda}</div>` : ""}
       </div>`,
     ),
   };

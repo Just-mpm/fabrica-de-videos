@@ -5,7 +5,7 @@ export const contrato = {
   nome: "chat",
   funcao: "conversa em balões: a pergunta da pessoa e a resposta da IA, na ordem em que são ditas",
   usa: "mensagens [{de:'voce'|'ia', texto, at, digitando}], largura, tamanho, avatar, textura, x, y, gap, at, anim",
-  naoFaz: "mensagem com `at` em palavra (a lista interna é resolvida só por número)",
+  naoFaz: "conversas longas com mais de 5 balões na mesma cena (quebre em duas cenas ou estações)",
 };
 
 /* Tudo na bolha sai de `tamanho` (o corpo do texto). Assim a mesma peça serve

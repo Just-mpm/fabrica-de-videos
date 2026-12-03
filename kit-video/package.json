@@ -4,12 +4,12 @@
   "type": "module",
   "description": "Kit de produção de vídeos narrados em HyperFrames (template)",
   "scripts": {
-    "build": "node build/build.mjs",
-    "lint": "node build/hf.mjs lint",
-    "dev": "node build/hf.mjs preview",
-    "check": "node build/hf.mjs check",
-    "render": "node build/hf.mjs render",
-    "publish": "node build/hf.mjs publish",
-    "test": "node --test build/kit-video-2.test.mjs"
+    "build": "node motor/build.mjs",
+    "lint": "node motor/hf.mjs lint",
+    "dev": "node motor/hf.mjs preview",
+    "check": "node motor/hf.mjs check",
+    "render": "node motor/hf.mjs render",
+    "publish": "node motor/hf.mjs publish",
+    "test": "node --test motor/kit-video-2.test.mjs motor/kit-video-3.test.mjs"
   }
 }

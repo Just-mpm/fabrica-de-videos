@@ -20,10 +20,20 @@ for (const [i, c] of film.cenas.entries()) {
   anda(v.blocos);
   anda(v.itens);
   anda(v.linhas);
+  if (Array.isArray(v.estacoes)) {
+    for (const est of v.estacoes) {
+      if (!est || typeof est !== "object") continue;
+      anda(est.pecas);
+      if (est.tipo === "custom" || est.src || est.html) tipos.add("custom");
+    }
+  }
+  if (Array.isArray(v.props) && v.props.length > 0) tipos.add("props");
+  if (Array.isArray(v.zonas) && v.zonas.length > 0) tipos.add("zonas");
   ["imagem", "tela", "figura", "icone"].forEach((k) => v[k] && tipos.add(k));
 
-  const mundo = [...tipos].filter((x) => TEM_MUNDO.has(x));
-  const texto = [...tipos].filter((x) => !TEM_MUNDO.has(x));
+  const TEM_MUNDO_EXT = new Set([...TEM_MUNDO, "custom", "props", "zonas"]);
+  const mundo = [...tipos].filter((x) => TEM_MUNDO_EXT.has(x));
+  const texto = [...tipos].filter((x) => !TEM_MUNDO_EXT.has(x));
   linhas.push({
     n: i + 1,
     bloco: c.bloco,
@@ -37,7 +47,7 @@ for (const [i, c] of film.cenas.entries()) {
 
 console.log("nº  bloco        início  dur   mundo            texto");
 for (const l of linhas) {
-  const vazio = l.mundo === "—" && l.bloco === "livre" ? "  ← SEM MUNDO" : "";
+  const vazio = l.mundo === "—" && (l.bloco === "livre" || l.bloco === "canvas") ? "  ← SEM MUNDO" : "";
   console.log(
     `${String(l.n).padStart(2)}  ${l.bloco.padEnd(12)} ${String(l.inicio).padStart(6)} ${String(l.dur).padStart(5)}   ${l.mundo.padEnd(16)} ${l.texto}${vazio}`,
   );

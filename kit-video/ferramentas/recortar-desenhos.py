@@ -21,7 +21,14 @@ Uso:
 import sys
 from pathlib import Path
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    sys.stderr.write(
+        "Erro: biblioteca Pillow (PIL) não está instalada.\n"
+        "Instale com: apt-get install -y python3-pil  (ou: pip install Pillow)\n"
+    )
+    sys.exit(1)
 
 BASE = Path(__file__).resolve().parent.parent
 PASTA = BASE / "assets" / "desenhos"

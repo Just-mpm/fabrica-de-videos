@@ -4,11 +4,11 @@ export const contrato = {
   nome: "rabisco",
   funcao: "marca à mão sobre um ponto da cena (círculo, retângulo arredondado ou seta), desenhada por cima",
   duracao: "1,2–2 s",
-  obrigatorios: ["caixa"],
-  opcionais: ["forma", "cor", "grossura", "rot", "fatias"],
-  naoFaz: "contornar parágrafo inteiro; rabisco é para apontar uma palavra",
+  obrigatorios: ["caixa ou alvo"],
+  opcionais: ["alvo", "padding", "forma", "cor", "grossura", "rot", "fatias", "at", "dur"],
+  naoFaz: "contornar parágrafo inteiro; rabisco é para apontar um elemento ou fórmula",
   observacao:
-    "caixa: { left, top, width, height } em px do quadro 1920×1080 — o traço é calculado no tamanho real da caixa, então a velocidade da caneta é a mesma na horizontal e na vertical",
+    "informe `alvo` (ID de peça da cena, seletor CSS `#id`/`.classe`, ou `{ cena, seletor, pecaId, padding, at }`) para medição automática pelo build, ou `caixa: { left, top, width, height }` em px como fallback manual",
 };
 
 /* o traço é o mesmo da peça `marcador`; aqui ele vira um overlay numa faixa
@@ -26,19 +26,33 @@ export function montar({ id, valores = {}, formato = "16:9" }) {
     grossura = 8,
     rot = 0,
     fatias = 34,
+    at = 0.05,
+    dur = 0.9,
   } = valores;
 
-  const w = Math.max(60, Math.round(caixa.width));
-  const h = Math.max(60, Math.round(caixa.height));
+  const left = Math.round(Number(caixa.left ?? 0));
+  const top = Math.round(Number(caixa.top ?? 0));
+  const w = Math.max(60, Math.round(Number(caixa.width ?? 240)));
+  const h = Math.max(60, Math.round(Number(caixa.height ?? 120)));
   const desenho = tracos(forma, w, h, grossura, fatias);
   if (!desenho) throw new Error(`rabisco: forma "${forma}" não existe — use: circulo, caixa, seta`);
+
+  const glowColor = String(cor).includes("amber")
+    ? "rgba(var(--amber-rgb),.5)"
+    : String(cor).includes("lime")
+      ? "rgba(var(--lime-rgb),.5)"
+      : String(cor).includes("violet")
+        ? "rgba(var(--violet-rgb),.5)"
+        : String(cor).includes("red")
+          ? "rgba(var(--red-rgb),.5)"
+          : "rgba(var(--cyan-rgb),.5)";
 
   return {
     transparent: true,
     body: `
   <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}" style="pointer-events:none">
-    <div style="position:absolute;left:${caixa.left}px;top:${caixa.top}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)">
-      <svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" fill="none" stroke="${cor}" stroke-linecap="round" stroke-linejoin="round" style="overflow:visible;filter:drop-shadow(0 0 14px rgba(var(--cyan-rgb),.5))" data-at="0.05" data-anim="trace" data-dur="0.9">
+    <div style="position:absolute;left:${left}px;top:${top}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)">
+      <svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" fill="none" stroke="${cor}" stroke-linecap="round" stroke-linejoin="round" style="overflow:visible;filter:drop-shadow(0 0 14px ${glowColor})" data-at="${at}" data-anim="trace" data-dur="${dur}">
         ${desenho}
       </svg>
     </div>

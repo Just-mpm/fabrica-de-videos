@@ -34,7 +34,7 @@ export function montar({ id, valores = {}, formato = "16:9" }) {
   <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}">
     <div style="position:absolute;inset:0" data-at="0.05" data-anim="fade" data-dur="0.4">
       ${cantos}
-      <div data-layout-ignore style="position:absolute;left:${insetX + 46}px;top:${insetTop - 2}px;font-family:var(--body);font-weight:800;font-size:16px;letter-spacing:.2em;text-transform:uppercase;color:rgba(var(--ink-soft-rgb),.8)">${rotulo}</div>
+      <div data-layout-ignore style="position:absolute;left:${insetX + 46}px;top:${insetTop - 2}px;font-family:var(--body);font-weight:800;font-size:24px;letter-spacing:.16em;text-transform:uppercase;color:rgba(var(--ink-soft-rgb),.88)">${rotulo}</div>
     </div>
   </div>`,
   };

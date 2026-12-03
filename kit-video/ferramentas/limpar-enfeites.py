@@ -8,7 +8,14 @@ Uso: py -3 ferramentas/limpar-enfeites.py assets/personagem/apontando.png [...]
 import sys
 from collections import deque
 
-from PIL import Image, ImageFilter
+try:
+    from PIL import Image, ImageFilter
+except ImportError:
+    sys.stderr.write(
+        "Erro: biblioteca Pillow (PIL) não está instalada.\n"
+        "Instale com: apt-get install -y python3-pil  (ou: pip install Pillow)\n"
+    )
+    sys.exit(1)
 
 OPACO = 200  # alpha que já é tinta cheia
 FOLGA = 24  # px de dilatação em volta do núcleo

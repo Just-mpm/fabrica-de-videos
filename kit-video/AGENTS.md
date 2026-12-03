@@ -22,7 +22,8 @@ biblioteca/
   cenas/custom.mjs    ← escape hatch: composição HTML/CSS/GSAP sob medida
   pecas/*.mjs         ← 53 peças: tudo o que aparece na tela (inclui `fim`, o cartão final)
   transicoes/*.mjs    ← 5 transições (scan, tinta, circulo, faixa, cortina)
-  overlays/*.mjs      ← 6 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca)
+  overlays/*.mjs      ← 7 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca, legenda)
+  trilha.mjs          ← mixagem determinística de trilha sonora (LUFS, ducking, loop crossfade, fades)
   som.mjs             ← nível de cada efeito medido do arquivo (não chutado)
   personagem.mjs      ← fichário das poses do personagem
 cenas-especiais/      ← composições artesanais carregadas pelo bloco `custom`
@@ -33,7 +34,7 @@ assets/               ← film.css, fontes, personagem, desenhos, SFX, áudio
   imagens/            ← imagem solta (captura, arte de outro vídeo)
   audio/              ← narração e trilha (vazio no template)
   sfx/                ← efeitos sonoros do kit
-build/                ← compilar.mjs, motor.mjs, build.mjs, hf.mjs
+motor/                ← compilar.mjs, motor.mjs, build.mjs, hf.mjs, medir-alvo.mjs (protegido contra limpeza de snapshot)
 AGENTS.md             ← este mapa (o que existe e as regras)
 COMO-CRIAR.md         ← como criar peça, testar e não quebrar o resto
 ```
@@ -41,15 +42,15 @@ COMO-CRIAR.md         ← como criar peça, testar e não quebrar o resto
 Comandos (Windows, macOS e Linux — AI Studio e OpenCode local):
 
 ```bash
-node build/build.mjs montagem/demo-canvas.mjs
-node build/build.mjs montagem/<slug>.mjs --episodio <slug>   # exporta pacote autocontido .render-source/ para o Feed
-node build/hf.mjs lint
-node build/hf.mjs check                                       # em 9:16 ativa --caption-zone automaticamente
-node build/hf.mjs snapshot --at 5.5,19 --no-end --keep
-node build/hf.mjs render --quality delivery -o renders/<slug>.mp4
+node motor/build.mjs montagem/demo-canvas.mjs
+node motor/build.mjs montagem/<slug>.mjs --episodio <slug>   # exporta pacote autocontido .render-source/ para o Feed
+node motor/hf.mjs lint
+node motor/hf.mjs check                                       # em 9:16 ativa --caption-zone automaticamente
+node motor/hf.mjs snapshot --at 5.5,19 --no-end --keep
+node motor/hf.mjs render --quality delivery -o renders/<slug>.mp4
 ```
 
-O wrapper `build/hf.mjs` usa o `hyperframes` local do workspace quando disponível e cai para `npx --yes hyperframes@0.9.104` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
+O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponível, roda em staging seguro em `/tmp` (sem deixar `.hf-tmp` em `canal/`) e cai para `npx --yes hyperframes@0.9.104` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
 
 ### Como ler o `check`
 
@@ -68,11 +69,11 @@ O wrapper `build/hf.mjs` usa o `hyperframes` local do workspace quando disponív
 
 | Já vem pronto | Você coloca |
 | --- | --- |
-| 53 peças, 5 transições, 6 overlays | poses do seu personagem (`assets/personagem/`) |
+| 53 peças, 5 transições, 7 overlays | poses do seu personagem (`assets/personagem/`) |
 | `film.css` com a paleta padrão | sua logomarca (`assets/logomarca.png`) |
 | fontes (Montserrat, Nunito, JetBrains Mono) | sua narração (`assets/audio/`) e sua trilha |
 | 15 efeitos sonoros + 7 do acervo | capturas de tela dos seus vídeos (`assets/imagens/`) |
-| 5 montagens de exemplo (inclui `demo-canvas.mjs`) | — |
+| 6 montagens de exemplo (inclui `demo-canvas-v3.mjs`) | — |
 
 ---
 
@@ -82,7 +83,7 @@ O wrapper `build/hf.mjs` usa o `hyperframes` local do workspace quando disponív
 Se você copiar o kit para cada pasta de vídeo, passa a ter as 53 peças duplicadas — e a próxima correção só vale em uma cópia.
 
 O que muda por vídeo é **um arquivo**: `montagem/<slug>.mjs`.
-O que fica fixo: `biblioteca/`, `assets/film.css`, `build/`, fontes, personagem, ícones.
+O que fica fixo: `biblioteca/`, `assets/film.css`, `motor/`, fontes, personagem, ícones.
 
 ### Onde cada coisa vai
 
@@ -127,9 +128,9 @@ O que fica fixo: `biblioteca/`, `assets/film.css`, `build/`, fontes, personagem,
    };
    ```
    `fala` é o que permite escrever `at: "nunca"` numa peça. `audio` é o som que toca.
-6. **Build**: `node build/build.mjs montagem/<slug>.mjs` (ou adicione `--episodio <slug>` para exportar direto para `../videos/<slug>/.render-source/` com `manifest.json`)
-7. **Confira**: `node build/hf.mjs lint` e `node build/hf.mjs check` → 0 erros; `node build/hf.mjs snapshot --at ...` nos momentos de virada.
-8. **Render**: `node build/hf.mjs render --quality delivery -o renders/<slug>.mp4` (ou pelo botão **Renderizar MP4** no Feed do estúdio)
+6. **Build**: `node motor/build.mjs montagem/<slug>.mjs` (ou adicione `--episodio <slug>` para exportar direto para `../videos/<slug>/.render-source/` com `manifest.json`)
+7. **Confira**: `node motor/hf.mjs lint` e `node motor/hf.mjs check` → 0 erros; `node motor/hf.mjs snapshot --at ...` nos momentos de virada.
+8. **Render**: `node motor/hf.mjs render --quality delivery -o renders/<slug>.mp4` (ou pelo botão **Renderizar MP4** no Feed do estúdio)
 9. **Entregue**: leve o MP4 para a pasta do vídeo.
    ```powershell
    Move-Item renders\<slug>.mp4 ..\videos\<slug>\<slug>.mp4
@@ -151,7 +152,7 @@ A montagem declara `formato: "9:16"` (sem declarar, é 16:9 — nada muda nos v�
 
 ### Comando de check para shorts
 
-Não precisa passar flag: em 9:16 o `build/hf.mjs` já injeta `--safe-zone shorts`
+Não precisa passar flag: em 9:16 o `motor/hf.mjs` já injeta `--safe-zone shorts`
 (e `--caption-zone`). Sem a safe zone, o check cobriria TikTok e Reels também.
 Para conferir contra outra plataforma, passe `--safe-zone tiktok` ou
 `--safe-zone reels` (o wrapper respeita a flag que já veio).
@@ -174,44 +175,39 @@ Você pode **misturar** `livre`, `canvas` e `custom` no mesmo vídeo (com as mes
 ] } }
 ```
 
-### 2. Bloco `canvas` (2.5D Motion Graphics / Infinite Canvas v2.1)
+### 2. Bloco `canvas` (2.5D Motion Graphics / Infinite Canvas v3)
 
-Usa exatamente as mesmas 53 peças, agora distribuídas em **estações** num espaço 3D contínuo com paralaxe (`z`), **layouts automáticos**, conectores SVG com **partículas de energia (cometas)**, **holofote / borda viva** na estação em foco, **minimapa HUD** ao vivo, Depth of Field (`--dof`), motion blur direcional, micro-drift e **macros de câmera**.
+Usa as mesmas 53 peças distribuídas em **estações** num espaço 3D contínuo com paralaxe (`z` por estação **e** por peça interna), **6 layouts automáticos** (`grade`, `trilha`, `espiral`, `hub`, `arvore`, `corredor-z`), **`zonas`** de agrupamento, conectores SVG com **cometas e `rotulo`**, **estação `custom` embutida**, **climas dinâmicos de `acento`**, **`atmosfera` 3D determinística**, **`tempoRelativo` (`@chegada`/`@pouso`)**, **Auto-SFX (`sfxAuto`)**, **holofote / molduras estilizadas** (`hud`, `vidro`, `blueprint`, `cartao`, `flutuante`), **minimapa HUD** ao vivo, Depth of Field inteligente e **macros de câmera** (`mergulho`, `sobrevoo`, `revelacao`, `orbita`, `salto`, `trilha`).
 
 ```js
-{ bloco: "canvas", dur: 18, valores: {
-    perspectiva: 1100,
-    layout: "grade",       // "grade" | "trilha" | "espiral" (calcula x, y, z; preserva manuais)
-    conectores: "auto",    // gera trilhas sequenciais sincronizadas com os voos da câmera
-    minimapa: true,        // radar HUD no canto inferior direito (some no "geral")
-    pulso: true,           // cometa luminoso nos conectores (ligado por padrão; false desliga)
-    focoDestaque: true,    // holofote / borda viva na estação ativa (ligado por padrão; false desliga)
-    fundo: { qual: "grade-infinita", opacidade: 0.9, z: -340 },
-    drift: true,           // respiração orgânica contínua nas pausas
-    dof: true,             // desfoca estações fora de foco ao pousar
-    motionBlur: true,      // rastro direcional nos voos rápidos
+{ bloco: "canvas", dur: 21.5, valores: {
+    preset: "mapa",          // opcional: "explicador" | "mapa" | "tunel" | "shorts"
+    perspectiva: 1120,
+    layout: "hub",           // "grade" | "trilha" | "espiral" | "hub" | "arvore" | "corredor-z"
+    tempoRelativo: true,     // at aceita "@chegada+0.2", "@pouso+0.3", "@saida-0.3" e escape "=12.4"
+    atmosfera: "poeira",     // "poeira" | "estrelas" | "grid-3d" (determinístico por seed, máx 24)
+    sfxAuto: true,           // gera whoosh/pulso automático em voos e cometas
+    conectores: "auto",      // ou lista [{ de, para, rotulo, at, dur }]
+    minimapa: true,          // radar HUD no canto (some no "geral")
+    zonas: [{ id: "z1", rotulo: "NÚCLEO", estacoes: ["e1"], cor: "cyan" }],
     estacoes: [
-      { id: "e1", w: 1200, h: 640, moldura: true, pecas: [ /* ... */ ] },
-      { id: "e2", w: 1200, h: 640, moldura: true, pecas: [ /* ... */ ] },
-    ],
-    props: [
-      { x: 1480, y: 260, z: 180, forma: "anel", tamanho: 220, blur: 4 },
+      { id: "e1", moldura: "hud", pecas: [ /* aceita id e z interno para paralaxe/sub-alvo */ ] },
+      { id: "e2", ry: 14, moldura: "vidro", aparecer: "no-foco", pecas: [ /* ... */ ] },
+      { id: "e3", tipo: "custom", html: "...", css: "...", script: "..." },
     ],
     camera: [
-      { alvo: "e1", estilo: "mergulho",  at: 0.25, dur: 1.15 },
-      { alvo: "e2", estilo: "sobrevoo",  at: 3.2,  dur: 2.0 },
-      { alvo: "geral", estilo: "revelacao", at: 14.0, dur: 1.6 },
+      { alvo: "e1", estilo: "mergulho", acento: "cyan", at: 0.2, dur: 1.0 },
+      { alvo: "e1#destaque", zoom: 1.25, at: 3.0, dur: 1.0, ease: "expo.inOut" },
+      { alvo: "e2", estilo: "salto", alinhar: true, rz: -2, acento: "amber", at: 5.2, dur: 1.7 },
+      { alvo: ["e1", "e2"], at: 15.8, dur: 1.5 },
+      { alvo: "geral", estilo: "revelacao", at: 18.4, dur: 1.6 },
     ],
 } }
 ```
 
-- **Layouts e Tour automáticos (`layout`, `conectores`, `camera`):** `layout: "grade" | "trilha" | "espiral"` posiciona estações automaticamente (mantendo qualquer `x`, `y` ou `z` manual). `conectores: "auto"` gera as trilhas entre elas, e `camera: "auto"` monta um tour completo com macros e encerramento em `"geral"` (ou declare `camera: [...]` manualmente).
-- **Macros de câmera (`estilo`):** `"mergulho"`, `"sobrevoo"`, `"revelacao"` e `"orbita"` expandem em pernas cinematográficas (chegada inclinada + pouso plano legível). Pernas manuais (`rx`, `ry`, `zoom`, `ease`) continuam 100% suportadas.
-- **Partículas (`pulso`) e Holofote (`focoDestaque`):** ligados por padrão; passe `false` para desligar na cena inteira (ou `pulso: false` num conector específico).
-- **Minimapa HUD (`minimapa`):** opt-in (`true` ou `{ posicao: "inferior-dir"|"inferior-esq"|"superior-dir"|"superior-esq", ocultarNoGeral: true, rotulo: "MAPA" }`). Em 9:16 respeita automaticamente a safe-zone inferior do Shorts.
-- `alvo` aceita o `id` de qualquer estação, `"geral"` (enquadra o mapa inteiro automaticamente) ou coordenadas manuais `x`/`y`.
-- `at` funciona em segundos **ou** em palavras da transcrição nas peças, nos conectores e nas pernas da `camera`.
-- Respeite o orçamento do eixo Z (`z` efetivo ≤ ~60% de `perspectiva`) e garanta pouso plano (≥ 1 s) onde houver leitura.
+- **Motor multi-passo & easing (em qualquer cena):** toda peça aceita `ease`, `ease2`, `passos: [{ at, anim, dur, ease }]` (ou `passosAnim` na peça `passos`), novos verbos de ênfase (`destacar`, `pulsarForte`, `balancar`, `flutuarSuave`) e saídas (`slideOutL`, `slideOutR`, `dropOut`, `shrinkOut`, `blurOut`, `wipeOut`).
+- **Alvos avançados de câmera & `--mapa`:** `alvo` aceita `"id"`, `"id#pecaId"` (close-up numa peça), `["e1", "e2"]` (enquadramento conjunto), `regiao: { x, y, w, h }`, `"geral"` ou `x`/`y` manuais. Use `alinhar: true` para compensar estações inclinadas (`rx`/`ry`/`rz`) e `node motor/build.mjs <montagem> --mapa` para inspecionar `@chegada`/`@pouso`/`@saida`, âncoras e diagnósticos em dry-run sem gerar arquivos.
+- **Trilha LUFS + Legenda + Alinhamento TTS:** declare `trilha: { src: "Pulso Leve/Pulso Leve - Versão 5.mp3", alvoLufs: -26, fadeIn: 1.2, fadeOut: 2 }` na montagem para mixagem automática (com ducking sobre `audio`), use o overlay `{ nome: "legenda", em: 0, dur, valores: { estilo: "karaoke"|"bloco"|"minimal" } }`, e passe `--alinhar` (ou `--srt`) em `scripts/generate-tts.ts` para gerar `<nome>.fala.json` automaticamente via `gemini-4-hydrogen` (com fallback automático para `gemini-3.1-flash-lite`).
 
 ### 3. Bloco `custom` (Escape Hatch HTML/CSS/GSAP)
 

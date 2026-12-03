@@ -10,7 +10,7 @@ export const contrato = {
   funcao: "a cena: peças soltas sobre o fundo escuro, na posição que o autor escolher",
   duracao: "2,4–15 s",
   obrigatorios: ["pecas"],
-  opcionais: ["moldura"],
+  opcionais: ["moldura", "layout", "pilha"],
   naoFaz: "HTML solto, peça que não existe, peça de texto sem x/y",
   observacao:
     "cada peça: { tipo, ...props }. O contrato de cada tipo está no CATALOGO.md. Sem x/y, o cartão/grupo/linha organiza; peça de texto solta precisa de x/y. `at` aceita número (segundos) ou palavra da fala.",

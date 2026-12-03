@@ -131,7 +131,7 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
-body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+body { color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
 
 /* profundidade: o fundo é azul-escuro, sobe um azul no alto e escurece as bordas.
    Fica atrás do conteúdo (z-index 0): é decoração de fundo, não um véu.
@@ -147,6 +147,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; 
 }
 
 /* ---------- tipografia ---------- */
+:where(.t-display, .t-body, .t-lead, .t-mono) { color: var(--ink); }
 .t-display {
   font-family: var(--display);
   font-weight: 800;

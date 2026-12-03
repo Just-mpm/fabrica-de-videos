@@ -33,26 +33,26 @@ export function montar(p = {}) {
       return `<div style="display:flex;align-items:flex-start;gap:18px;padding:13px 0" data-at="${quandoTxt}" data-anim="slideL" data-dur="0.45">
           <div style="width:44px;height:44px;flex:0 0 auto;border-radius:12px;display:grid;place-items:center;border:2px solid ${ok ? "rgba(var(--cyan-rgb),.55)" : "rgba(var(--line-rgb),.25)"};background:${ok ? "rgba(var(--cyan-rgb),.12)" : "transparent"};color:${cor};${ok ? "box-shadow:0 0 24px rgba(var(--cyan-rgb),.16);" : ""}">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4.6 12.6l4.8 4.8 10-10.8" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${typeof bruto === "number" ? (bruto + 0.28).toFixed(2) : quandoTxt}" data-anim="draw" data-dur="0.4"/>
+              <path d="M4.6 12.6l4.8 4.8 10-10.8" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${typeof bruto === "number" ? (bruto + 0.28).toFixed(2) : quandoTxt}" data-anim="draw" data-dur="0.4"/>
             </svg>
           </div>
           <div style="min-width:0;padding-top:2px">
             <div style="font-family:var(--body);font-weight:600;font-size:30px;line-height:1.25;color:${ok ? "var(--ink)" : "var(--ink-soft)"}">${item.texto ?? ""}</div>
-            ${item.nota ? `<div style="font-family:var(--body);font-size:24px;line-height:1.3;color:var(--ink-dim);margin-top:4px">${item.nota}</div>` : ""}
+            ${item.nota ? `<div style="font-family:var(--body);font-size:28px;line-height:1.3;color:var(--ink-dim);margin-top:4px">${item.nota}</div>` : ""}
           </div>
         </div>`;
     })
     .join("");
 
   const rodape = contador
-    ? `<div style="margin-top:10px;font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)" data-at="${(at + lista.length * 0.26 + 0.2).toFixed(2)}" data-anim="fade">${marcados} de ${lista.length}</div>`
+    ? `<div style="margin-top:10px;font-family:var(--body);font-weight:800;font-size:28px;letter-spacing:.10em;text-transform:uppercase;color:var(--cyan)" data-at="${(at + lista.length * 0.26 + 0.2).toFixed(2)}" data-anim="fade">${marcados} de ${lista.length}</div>`
     : "";
 
   return {
     html: envolver(
       p,
-      `<div style="width:${px(w)}" ${entrada(p, { anim, at: 0.15 })}>
-        ${titulo ? `<div style="font-family:var(--body);font-weight:800;font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px">${titulo}</div>` : ""}
+      `<div style="width:${px(w)};max-width:100%" ${entrada(p, { anim, at: 0.15 })}>
+        ${titulo ? `<div style="font-family:var(--body);font-weight:800;font-size:28px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px">${titulo}</div>` : ""}
         ${linhas}${rodape}
       </div>`,
     ),

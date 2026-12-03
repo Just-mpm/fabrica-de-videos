@@ -45,7 +45,7 @@ export function montar(p = {}) {
       const A = pontos[a];
       const B = pontos[b];
       if (!A || !B) return "";
-      return `<path d="M${A.x.toFixed(1)} ${A.y.toFixed(1)} L${B.x.toFixed(1)} ${B.y.toFixed(1)}" fill="none" stroke="${cor}" stroke-width="1.6" opacity=".55" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${(at + i * 0.07).toFixed(2)}" data-anim="draw" data-dur="0.7"/>`;
+      return `<path d="M${A.x.toFixed(1)} ${A.y.toFixed(1)} L${B.x.toFixed(1)} ${B.y.toFixed(1)}" fill="none" stroke="${cor}" stroke-width="1.6" opacity=".55" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${(at + i * 0.07).toFixed(2)}" data-anim="draw" data-dur="0.7"/>`;
     })
     .join("");
 

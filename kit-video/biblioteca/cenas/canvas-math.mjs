@@ -12,6 +12,59 @@ export const QUADROS = {
   "9:16": { w: 1080, h: 1920 },
 };
 
+export const PRESETS_CANVAS = {
+  explicador: {
+    perspectiva: 1120,
+    tempoRelativo: true,
+    sfxAuto: true,
+    minimapa: true,
+    drift: { ampX: 5, ampY: 3, ampRot: 0.3 },
+    dof: { blur: 7, dim: 0.45 },
+    fundo: "grade-infinita",
+  },
+  mapa: {
+    layout: "hub",
+    conectores: "auto",
+    atmosfera: { tipo: "poeira", quantidade: 16 },
+    minimapa: true,
+    sfxAuto: true,
+    tempoRelativo: true,
+    perspectiva: 1120,
+  },
+  tunel: {
+    layout: "corredor-z",
+    autoFadePassadas: true,
+    atmosfera: { tipo: "grid-3d", opacidade: 0.28 },
+    sfxAuto: true,
+    tempoRelativo: true,
+    perspectiva: 1120,
+  },
+  shorts: {
+    perspectiva: 980,
+    minimapa: false,
+    drift: { ampX: 3, ampY: 2, ampRot: 0.2 },
+    tempoRelativo: true,
+    sfxAuto: true,
+  },
+};
+
+export function aplicarPresetCanvas(valores = {}) {
+  if (!valores || typeof valores !== "object") return {};
+  if (!valores.preset) return valores;
+  const nome = String(valores.preset).trim();
+  const base = PRESETS_CANVAS[nome];
+  if (!base) {
+    throw new Error(
+      `canvas: preset "${nome}" inválido — use ${Object.keys(PRESETS_CANVAS).map((k) => `"${k}"`).join(", ")}`,
+    );
+  }
+  const saida = { ...base };
+  for (const [k, v] of Object.entries(valores)) {
+    if (v !== undefined) saida[k] = v;
+  }
+  return saida;
+}
+
 const DEG = Math.PI / 180;
 
 /**
@@ -44,28 +97,37 @@ export function caixaEstacao(est) {
     cy: y + h / 2,
     rx: Number(est.rx ?? 0),
     ry: Number(est.ry ?? 0),
+    rz: Number(est.rz ?? 0),
   };
 }
 
 /**
- * Aplica a rotação CSS `rotateX(rx) rotateY(ry)` (direita para esquerda:
- * primeiro rotateY, depois rotateX) a um vetor (vx, vy, vz) relativo à
+ * Aplica a rotação CSS `rotateX(rx) rotateY(ry) rotateZ(rz)` (direita para esquerda:
+ * primeiro rotateZ, depois rotateY, depois rotateX) a um vetor (vx, vy, vz) relativo à
  * origem do mundo (W/2, H/2, 0).
  */
-export function rotacionarVetor(vx, vy, vz, rxDeg = 0, ryDeg = 0) {
+export function rotacionarVetor(vx, vy, vz, rxDeg = 0, ryDeg = 0, rzDeg = 0) {
   const rx = rxDeg * DEG;
   const ry = ryDeg * DEG;
+  const rz = rzDeg * DEG;
+  const cosZ = Math.cos(rz);
+  const sinZ = Math.sin(rz);
   const cosY = Math.cos(ry);
   const sinY = Math.sin(ry);
   const cosX = Math.cos(rx);
   const sinX = Math.sin(rx);
 
-  // 1. rotateY(ry)
-  const x1 = vx * cosY + vz * sinY;
-  const y1 = vy;
-  const z1 = -vx * sinY + vz * cosY;
+  // 1. rotateZ(rz)
+  const x0 = vx * cosZ - vy * sinZ;
+  const y0 = vx * sinZ + vy * cosZ;
+  const z0 = vz;
 
-  // 2. rotateX(rx)
+  // 2. rotateY(ry)
+  const x1 = x0 * cosY + z0 * sinY;
+  const y1 = y0;
+  const z1 = -x0 * sinY + z0 * cosY;
+
+  // 3. rotateX(rx)
   const x2 = x1;
   const y2 = y1 * cosX - z1 * sinX;
   const z2 = y1 * sinX + z1 * cosX;
@@ -114,13 +176,19 @@ export function limitesDoMundo(estacoes = []) {
 }
 
 /**
- * Resolve uma perna de câmera (alvo nomeado, "geral" ou coordenadas livres)
- * para a pose exata do container `.cv-world`:
- *   translate3d(x, y, z) rotateX(rx) rotateY(ry)
- *
- * Com translate3d FORA das rotações, compensamos o deslocamento do vetor
- * rotacionado para que a estação alvo pouse rigorosamente centralizada no
- * quadro (W×H) em qualquer ângulo rx/ry.
+ * Extrai o ID base da estação de um alvo ("est-2#badge" -> "est-2").
+ */
+export function extrairIdEstacao(alvo) {
+  if (typeof alvo !== "string") return null;
+  const idx = alvo.indexOf("#");
+  return idx >= 0 ? alvo.slice(0, idx) : alvo;
+}
+
+/**
+ * Resolve uma perna de câmera (alvo nomeado, sub-alvo "est#peca", multi-alvo ["e1","e2"],
+ * "geral", região interna `regiao: {x,y,w,h}`, ou coordenadas livres) para a pose exata do
+ * container `.cv-world`:
+ *   translate3d(x, y, z) rotateX(rx) rotateY(ry) rotateZ(rz)
  */
 export function resolverPoseCamera(perna = {}, contexto = {}) {
   const {
@@ -128,10 +196,12 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
     W = 1920,
     H = 1080,
     perspectiva = 1100,
+    pecasPorEstacao = null,
   } = contexto;
 
-  const rx = Number(perna.rx ?? 0);
-  const ry = Number(perna.ry ?? 0);
+  let rx = Number(perna.rx ?? 0);
+  let ry = Number(perna.ry ?? 0);
+  let rz = Number(perna.rz ?? 0);
   const dx = Number(perna.dx ?? 0);
   const dy = Number(perna.dy ?? 0);
 
@@ -149,7 +219,6 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
     const margemW = Number.isFinite(perna.margem) ? Number(perna.margem) : 0.84;
     const margemH = Number.isFinite(perna.margem) ? Number(perna.margem) : vertical ? 0.7 : 0.84;
     const dyPadrao = Number.isFinite(perna.dy) ? 0 : vertical ? -60 : 0;
-    // Ao inclinar no plano panorâmico, o encurtamento de perspectiva pede um pouco mais de respiro
     const fatorTilt = Math.max(0.76, Math.cos(Math.abs(rx) * DEG * 0.65));
     const escalaAuto = Math.min((W * margemW) / lim.spanW, (H * margemH * fatorTilt) / lim.spanH, 1);
     const zAuto = zoomParaZ(escalaAuto, perspectiva);
@@ -162,7 +231,7 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
     const vx = lim.midX - W / 2;
     const vy = lim.midY - H / 2;
     const vz = lim.avgZ;
-    const rot = rotacionarVetor(vx, vy, vz, rx, ry);
+    const rot = rotacionarVetor(vx, vy, vz, rx, ry, rz);
 
     return {
       x: +(-rot.x + dx).toFixed(2),
@@ -170,33 +239,121 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
       z: +(-rot.z + zFinal).toFixed(2),
       rx: +rx.toFixed(3),
       ry: +ry.toFixed(3),
+      rz: +rz.toFixed(3),
       zEfetivo: +zFinal.toFixed(2),
     };
   }
 
-  // Modo 2: mira em uma estação pelo id
+  // Modo 1B: enquadramento multi-estação (`alvo: ["est-1", "est-2"]`)
+  if (Array.isArray(perna.alvo) && perna.alvo.length > 0) {
+    const subEstacoes = perna.alvo.map((rawId) => {
+      const idBase = extrairIdEstacao(String(rawId));
+      const est = estacoes.find((e) => e.id === idBase);
+      if (!est) {
+        const ids = estacoes.map((e) => e.id).join(", ");
+        throw new Error(`canvas: alvo de câmera "${rawId}" não existe. Estações válidas: ${ids}`);
+      }
+      return est;
+    });
+    const lim = limitesDoMundo(subEstacoes);
+    const vertical = H > W;
+    const margemW = Number.isFinite(perna.margem) ? Number(perna.margem) : 0.86;
+    const margemH = Number.isFinite(perna.margem) ? Number(perna.margem) : vertical ? 0.74 : 0.86;
+    const fatorTilt = Math.max(0.76, Math.cos(Math.abs(rx) * DEG * 0.65));
+    const escalaAuto = Math.min((W * margemW) / lim.spanW, (H * margemH * fatorTilt) / lim.spanH, 1.02);
+    const zAuto = zoomParaZ(escalaAuto, perspectiva);
+    const zFinal = Number.isFinite(perna.z)
+      ? Number(perna.z)
+      : Number.isFinite(perna.zoom)
+        ? zoomParaZ(Number(perna.zoom), perspectiva)
+        : zAuto;
+
+    const vx = lim.midX - W / 2;
+    const vy = lim.midY - H / 2;
+    const vz = lim.avgZ;
+    const rot = rotacionarVetor(vx, vy, vz, rx, ry, rz);
+
+    return {
+      x: +(-rot.x + dx).toFixed(2),
+      y: +(-rot.y + dy).toFixed(2),
+      z: +(-rot.z + zFinal).toFixed(2),
+      rx: +rx.toFixed(3),
+      ry: +ry.toFixed(3),
+      rz: +rz.toFixed(3),
+      zEfetivo: +zFinal.toFixed(2),
+    };
+  }
+
+  // Modo 2: mira em uma estação pelo id (com suporte a sub-alvo "est#peca", `regiao` e `alinhar`)
   if (typeof perna.alvo === "string" && perna.alvo.length > 0) {
-    const alvoEst = estacoes.find((e) => e.id === perna.alvo);
+    const hashIdx = perna.alvo.indexOf("#");
+    const estId = hashIdx >= 0 ? perna.alvo.slice(0, hashIdx) : perna.alvo;
+    const pecaId = hashIdx >= 0 ? perna.alvo.slice(hashIdx + 1) : null;
+
+    const alvoEst = estacoes.find((e) => e.id === estId);
     if (!alvoEst) {
       const ids = estacoes.map((e) => e.id).join(", ");
       throw new Error(`canvas: alvo de câmera "${perna.alvo}" não existe. Estações válidas: ${ids}`);
     }
     const c = caixaEstacao(alvoEst);
 
-    // Se o autor não especificou z/zoom e a estação for maior que ~86% do quadro
-    // (comum ao migrar 16:9 → 9:16), recua suavemente para caber com respiro
+    // Alinhamento automático paralelo a estações inclinadas em 3D (`alinhar: true`)
+    if (perna.alinhar) {
+      if (!Number.isFinite(perna.rx)) rx = -c.rx;
+      if (!Number.isFinite(perna.ry)) ry = -c.ry;
+      if (!Number.isFinite(perna.rz)) rz = -c.rz;
+    }
+
+    let alvoCx = c.cx;
+    let alvoCy = c.cy;
+    let alvoCz = c.z;
+    let alvoW = c.w;
+    let alvoH = c.h;
+    let ehCloseUp = false;
+
+    if (pecaId) {
+      const mapaEst = pecasPorEstacao?.get(estId);
+      const pb = mapaEst?.get(pecaId);
+      if (!pb) {
+        const disponiveis = mapaEst ? [...mapaEst.keys()].join(", ") : "(nenhuma peça com id)";
+        throw new Error(
+          `canvas: sub-alvo "${perna.alvo}" não encontrado na estação "${estId}". Peças com id: ${disponiveis}`,
+        );
+      }
+      alvoCx = c.x + pb.x + pb.w / 2;
+      alvoCy = c.y + pb.y + pb.h / 2;
+      alvoCz = c.z + (pb.z ?? 0);
+      alvoW = Math.max(120, pb.w);
+      alvoH = Math.max(80, pb.h);
+      ehCloseUp = true;
+    } else if (perna.regiao && typeof perna.regiao === "object") {
+      const rg = perna.regiao;
+      const rgW = Math.max(100, Number(rg.w ?? c.w * 0.5));
+      const rgH = Math.max(80, Number(rg.h ?? c.h * 0.5));
+      const rgX = Number(rg.x ?? (c.w - rgW) / 2);
+      const rgY = Number(rg.y ?? (c.h - rgH) / 2);
+      alvoCx = c.x + rgX + rgW / 2;
+      alvoCy = c.y + rgY + rgH / 2;
+      alvoCz = c.z + Number(rg.z ?? 0);
+      alvoW = rgW;
+      alvoH = rgH;
+      ehCloseUp = true;
+    }
+
     let zAlvo = zRel;
     if (!Number.isFinite(perna.z) && !Number.isFinite(perna.zoom)) {
-      const fit = Math.min((W * 0.88) / c.w, (H * 0.88) / c.h, 1);
-      if (fit < 0.99) {
-        zAlvo = zoomParaZ(fit, perspectiva);
+      const margem = Number.isFinite(perna.margem) ? Number(perna.margem) : ehCloseUp ? 0.78 : 0.88;
+      const maxEscala = ehCloseUp ? 2.1 : 1;
+      const fit = Math.min((W * margem) / alvoW, (H * margem) / alvoH, maxEscala);
+      if (ehCloseUp || fit < 0.99) {
+        zAlvo = Math.min(perspectiva * 0.56, zoomParaZ(fit, perspectiva));
       }
     }
 
-    const vx = c.cx - W / 2;
-    const vy = c.cy - H / 2;
-    const vz = c.z;
-    const rot = rotacionarVetor(vx, vy, vz, rx, ry);
+    const vx = alvoCx - W / 2;
+    const vy = alvoCy - H / 2;
+    const vz = alvoCz;
+    const rot = rotacionarVetor(vx, vy, vz, rx, ry, rz);
 
     return {
       x: +(-rot.x + dx).toFixed(2),
@@ -204,6 +361,7 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
       z: +(-rot.z + zAlvo).toFixed(2),
       rx: +rx.toFixed(3),
       ry: +ry.toFixed(3),
+      rz: +rz.toFixed(3),
       zEfetivo: +zAlvo.toFixed(2),
     };
   }
@@ -213,7 +371,7 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
   const mundoY = Number.isFinite(perna.y) ? Number(perna.y) : H / 2;
   const vx = mundoX - W / 2;
   const vy = mundoY - H / 2;
-  const rot = rotacionarVetor(vx, vy, 0, rx, ry);
+  const rot = rotacionarVetor(vx, vy, 0, rx, ry, rz);
 
   return {
     x: +(-rot.x + dx).toFixed(2),
@@ -221,6 +379,7 @@ export function resolverPoseCamera(perna = {}, contexto = {}) {
     z: +(-rot.z + zRel).toFixed(2),
     rx: +rx.toFixed(3),
     ry: +ry.toFixed(3),
+    rz: +rz.toFixed(3),
     zEfetivo: +zRel.toFixed(2),
   };
 }
@@ -325,7 +484,6 @@ export function gerarPathConector(conector, estacoes = []) {
       chegadaDy = p2.y - my;
     }
   } else {
-    // "curva" — Bézier cúbica suave alinhada com as tangentes de saída/chegada
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     const alca = Math.max(80, Math.min(420, dist * 0.42));
     const c1x = p1.x + p1.dir.x * alca;
@@ -349,6 +507,8 @@ export function gerarPathConector(conector, estacoes = []) {
   const anguloFim = +((Math.atan2(chegadaDy, chegadaDx) * 180) / Math.PI).toFixed(2);
 
   return {
+    de: conector.de,
+    para: conector.para,
     d,
     p1,
     p2,
@@ -361,7 +521,7 @@ export function gerarPathConector(conector, estacoes = []) {
 
 /**
  * Avalia um ponto (x, y) exato ao longo de um conector para u ∈ [0, 1].
- * 100% determinístico e independente do DOM (para partículas/cometas seek-safe).
+ * 100% determinístico e independente do DOM (para partículas/cometas e câmera `seguir` seek-safe).
  */
 export function amostrarConector(curva, uBruto) {
   const u = Math.max(0, Math.min(1, Number(uBruto) || 0));
@@ -379,7 +539,6 @@ export function amostrarConector(curva, uBruto) {
     return { x: +x.toFixed(2), y: +y.toFixed(2) };
   }
 
-  // Polilinha parametrizada por comprimento de arco real
   const pts = curva.pontos;
   const lens = [];
   let total = 0;
@@ -410,9 +569,12 @@ export function amostrarConector(curva, uBruto) {
 
 /**
  * Calcula posições automáticas (x, y, z) para estações quando `layout` é declarado:
- * - "grade": grade serpentina limpa (ordem de leitura natural sem cruzamento de trilhas)
+ * - "grade": grade serpentina limpa
  * - "trilha": linha narrativa horizontal (16:9) ou vertical (9:16) com onda suave
- * - "espiral": estação central + órbita arquitetônica expansiva em profundidade
+ * - "espiral": estação central + órbita expansiva em profundidade
+ * - "hub": estação central + anéis radiais simétricos
+ * - "arvore": árvore hierárquica sem sobreposição (usa `est.pai` ou binária automática)
+ * - "corredor-z": túnel em profundidade no eixo Z com paralaxe alternada
  * Qualquer estação que já declare x, y ou z manualmente preserva seu valor exato.
  */
 export function aplicarLayoutEstacoes(estacoes = [], layout = null, formato = "16:9") {
@@ -420,8 +582,9 @@ export function aplicarLayoutEstacoes(estacoes = [], layout = null, formato = "1
 
   const cfg = typeof layout === "string" ? { tipo: layout } : { tipo: "grade", ...layout };
   const tipo = cfg.tipo || "grade";
-  if (!["grade", "trilha", "espiral"].includes(tipo)) {
-    throw new Error(`canvas: layout "${tipo}" inválido — use "grade", "trilha" ou "espiral"`);
+  const validos = ["grade", "trilha", "espiral", "hub", "arvore", "corredor-z"];
+  if (!validos.includes(tipo)) {
+    throw new Error(`canvas: layout "${tipo}" inválido — use ${validos.map((v) => `"${v}"`).join(", ")}`);
   }
 
   const vertical = formato === "9:16";
@@ -476,6 +639,122 @@ export function aplicarLayoutEstacoes(estacoes = [], layout = null, formato = "1
     });
   }
 
+  if (tipo === "hub") {
+    const raioX = Number.isFinite(cfg.raioX) ? Number(cfg.raioX) : passoX * 1.05;
+    const raioY = Number.isFinite(cfg.raioY) ? Number(cfg.raioY) : passoY * 1.05;
+    const porAnel = Number.isFinite(cfg.porAnel) && cfg.porAnel >= 2 ? Math.round(cfg.porAnel) : 6;
+    const zAnel = Number.isFinite(cfg.zAnel) ? Number(cfg.zAnel) : -85;
+    const anguloInicio = Number.isFinite(cfg.anguloInicio) ? Number(cfg.anguloInicio) * DEG : -Math.PI / 2;
+
+    return estacoes.map((est, i) => {
+      if (i === 0) {
+        return {
+          ...est,
+          x: Number.isFinite(est.x) ? est.x : 120,
+          y: Number.isFinite(est.y) ? est.y : 120,
+          z: Number.isFinite(est.z) ? est.z : 0,
+        };
+      }
+      const idx = i - 1;
+      const anel = Math.floor(idx / porAnel);
+      const restantes = estacoes.length - 1 - anel * porAnel;
+      const totalNoAnel = Math.min(porAnel, restantes);
+      const posNoAnel = idx % porAnel;
+      const ang = anguloInicio + (posNoAnel * Math.PI * 2) / Math.max(1, totalNoAnel);
+      const escalaAnel = 1 + anel * 0.9;
+      const calcX = Math.round(120 + Math.cos(ang) * raioX * escalaAnel);
+      const calcY = Math.round(120 + Math.sin(ang) * raioY * escalaAnel);
+      const calcZ = Math.round((anel + 1) * zAnel);
+      return {
+        ...est,
+        x: Number.isFinite(est.x) ? est.x : calcX,
+        y: Number.isFinite(est.y) ? est.y : calcY,
+        z: Number.isFinite(est.z) ? est.z : calcZ,
+      };
+    });
+  }
+
+  if (tipo === "arvore") {
+    const idsSet = new Set(estacoes.map((e) => e.id));
+    const temPaiExplicito = estacoes.some((e) => e.pai && idsSet.has(e.pai));
+    const filhos = new Map(estacoes.map((e) => [e.id, []]));
+    const raizes = [];
+
+    estacoes.forEach((est, i) => {
+      let paiId = null;
+      if (temPaiExplicito) {
+        if (est.pai && idsSet.has(est.pai) && est.pai !== est.id) paiId = est.pai;
+      } else if (i > 0) {
+        paiId = estacoes[Math.floor((i - 1) / 2)].id;
+      }
+      if (paiId) filhos.get(paiId).push(est.id);
+      else raizes.push(est.id);
+    });
+    if (!raizes.length) raizes.push(estacoes[0].id);
+
+    const direcao = cfg.direcao || "vertical";
+    const zNivel = Number.isFinite(cfg.zNivel) ? Number(cfg.zNivel) : -45;
+    const pos = new Map();
+    const visitados = new Set();
+    let folhaCursor = 0;
+
+    function posicionar(id, nivel) {
+      if (visitados.has(id)) return { slot: folhaCursor, nivel };
+      visitados.add(id);
+      const lista = (filhos.get(id) || []).filter((cid) => !visitados.has(cid));
+      let slot;
+      if (!lista.length) {
+        slot = folhaCursor;
+        folhaCursor += 1;
+      } else {
+        const sub = lista.map((cid) => posicionar(cid, nivel + 1));
+        slot = (sub[0].slot + sub[sub.length - 1].slot) / 2;
+      }
+      pos.set(id, { slot, nivel });
+      return { slot, nivel };
+    }
+
+    for (const r of raizes) posicionar(r, 0);
+    for (const est of estacoes) {
+      if (!visitados.has(est.id)) posicionar(est.id, 0);
+    }
+
+    return estacoes.map((est) => {
+      const p = pos.get(est.id) || { slot: 0, nivel: 0 };
+      const calcX = direcao === "horizontal"
+        ? Math.round(120 + p.nivel * passoX)
+        : Math.round(120 + p.slot * passoX);
+      const calcY = direcao === "horizontal"
+        ? Math.round(100 + p.slot * passoY)
+        : Math.round(100 + p.nivel * passoY);
+      const calcZ = Math.round(p.nivel * zNivel);
+      return {
+        ...est,
+        x: Number.isFinite(est.x) ? est.x : calcX,
+        y: Number.isFinite(est.y) ? est.y : calcY,
+        z: Number.isFinite(est.z) ? est.z : calcZ,
+      };
+    });
+  }
+
+  if (tipo === "corredor-z") {
+    const passoZ = Number.isFinite(cfg.passoZ) ? Number(cfg.passoZ) : -720;
+    const offsetX = Number.isFinite(cfg.offsetX) ? Number(cfg.offsetX) : vertical ? 90 : 190;
+    const offsetY = Number.isFinite(cfg.offsetY) ? Number(cfg.offsetY) : vertical ? 140 : 70;
+    return estacoes.map((est, i) => {
+      const sinal = i === 0 ? 0 : i % 2 === 1 ? 1 : -1;
+      const calcX = Math.round(120 + sinal * offsetX);
+      const calcY = Math.round(120 + (i === 0 ? 0 : ((i % 3) - 1) * offsetY));
+      const calcZ = Math.round(i * passoZ);
+      return {
+        ...est,
+        x: Number.isFinite(est.x) ? est.x : calcX,
+        y: Number.isFinite(est.y) ? est.y : calcY,
+        z: Number.isFinite(est.z) ? est.z : calcZ,
+      };
+    });
+  }
+
   // "espiral": estação 0 no centro, estações seguintes orbitando para fora com espaçamento garantido
   const raioBaseX = Number.isFinite(cfg.raioX) ? Number(cfg.raioX) : passoX * 0.96;
   const raioBaseY = Number.isFinite(cfg.raioY) ? Number(cfg.raioY) : passoY * 0.96;
@@ -506,9 +785,10 @@ export function aplicarLayoutEstacoes(estacoes = [], layout = null, formato = "1
 }
 
 /**
- * Gera conectores sequenciais automáticos entre estações quando `conectores: "auto"`
- * (ou `{ modo: "auto", estilo?, cor?, dur?, pulso? }`), sincronizando `at` com a
- * perna de câmera que viaja até a estação destino.
+ * Gera conectores automáticos entre estações quando `conectores: "auto"`
+ * (ou `{ modo: "auto", estilo?, cor?, dur?, pulso? }`), respeitando topologia
+ * de `hub` (raios do centro) e `arvore` (pai → filho), sincronizando `at` com
+ * a perna de câmera que viaja até a estação destino.
  */
 export function gerarConectoresAuto(estacoes = [], conectoresCfg = [], pernasCamera = [], layout = null) {
   if (Array.isArray(conectoresCfg)) return conectoresCfg;
@@ -522,12 +802,37 @@ export function gerarConectoresAuto(estacoes = [], conectoresCfg = [], pernasCam
   const layoutTipo = typeof layout === "string" ? layout : layout?.tipo || null;
   const durPadrao = Number.isFinite(opts.dur) ? Number(opts.dur) : 0.95;
 
-  const resultado = [];
-  for (let i = 0; i < estacoes.length - 1; i += 1) {
-    const a = caixaEstacao(estacoes[i]);
-    const b = caixaEstacao(estacoes[i + 1]);
-    // Encontra a primeira perna da câmera mirando a estação destino para disparar a trilha junto com o voo
-    const pernaDestino = (pernasCamera || []).find((p, idx) => idx > 0 && p && p.alvo === b.id);
+  const pares = [];
+  if (layoutTipo === "hub") {
+    for (let i = 1; i < estacoes.length; i += 1) {
+      pares.push([estacoes[0], estacoes[i]]);
+    }
+  } else if (layoutTipo === "arvore") {
+    const porId = new Map(estacoes.map((e) => [e.id, e]));
+    const temPai = estacoes.some((e) => e.pai && porId.has(e.pai));
+    estacoes.forEach((est, i) => {
+      if (temPai) {
+        if (est.pai && porId.has(est.pai) && est.pai !== est.id) {
+          pares.push([porId.get(est.pai), est]);
+        }
+      } else if (i > 0) {
+        pares.push([estacoes[Math.floor((i - 1) / 2)], est]);
+      }
+    });
+  } else {
+    for (let i = 0; i < estacoes.length - 1; i += 1) {
+      pares.push([estacoes[i], estacoes[i + 1]]);
+    }
+  }
+
+  return pares.map(([estA, estB], i) => {
+    const a = caixaEstacao(estA);
+    const b = caixaEstacao(estB);
+    const pernaDestino = (pernasCamera || []).find((p, idx) => {
+      if (idx <= 0 || !p) return false;
+      if (Array.isArray(p.alvo)) return p.alvo.some((x) => extrairIdEstacao(String(x)) === b.id);
+      return extrairIdEstacao(p.alvo) === b.id;
+    });
     const atAuto =
       pernaDestino && Number.isFinite(pernaDestino.at)
         ? Math.max(0, +(Number(pernaDestino.at) - 0.1).toFixed(2))
@@ -536,9 +841,15 @@ export function gerarConectoresAuto(estacoes = [], conectoresCfg = [], pernasCam
     const quaseVertical = Math.abs(b.cx - a.cx) < 120 && Math.abs(b.cy - a.cy) > 200;
     const estiloAuto =
       opts.estilo ||
-      (layoutTipo === "grade" && quaseVertical ? "ortogonal" : "curva");
+      (layoutTipo === "arvore"
+        ? "ortogonal"
+        : layoutTipo === "corredor-z"
+          ? "reto"
+          : layoutTipo === "grade" && quaseVertical
+            ? "ortogonal"
+            : "curva");
 
-    resultado.push({
+    return {
       de: a.id,
       para: b.id,
       estilo: estiloAuto,
@@ -549,23 +860,23 @@ export function gerarConectoresAuto(estacoes = [], conectoresCfg = [], pernasCam
       pulso: opts.pulso,
       at: atAuto,
       dur: durPadrao,
-    });
-  }
-  return resultado;
+    };
+  });
 }
 
 /**
- * Expande macros declarativos de câmera (`estilo: "mergulho" | "sobrevoo" | "revelacao" | "orbita"`)
- * em pernas padronizadas antes da resolução de poses 3D.
- * Pernas sem `estilo` passam intactas (100% retrocompatível).
+ * Expande macros declarativos de câmera:
+ * - "mergulho", "sobrevoo", "revelacao", "orbita" (v2.1)
+ * - "salto" (arco parabólico em Z com recuo e mergulho)
+ * - "trilha" (acompanha a curva do conector entre a estação anterior e o destino)
  */
 export function expandirMacrosCamera(pernas = [], contexto = {}) {
   const { estacoes = [] } = contexto;
   const saida = [];
 
   const centroDe = (alvo) => {
-    if (!alvo || alvo === "geral") return null;
-    const e = estacoes.find((item) => item.id === alvo);
+    if (!alvo || alvo === "geral" || Array.isArray(alvo)) return null;
+    const e = estacoes.find((item) => item.id === extrairIdEstacao(alvo));
     return e ? caixaEstacao(e) : null;
   };
 
@@ -585,7 +896,6 @@ export function expandirMacrosCamera(pernas = [], contexto = {}) {
     const zoomBase = Number.isFinite(p.zoom) ? Number(p.zoom) : undefined;
     const incl = Number.isFinite(p.inclinacao) ? Number(p.inclinacao) : 1;
 
-    // Remove chaves exclusivas de macro para não poluir pernas expandidas
     const {
       estilo: _e,
       inclinacao: _i,
@@ -595,7 +905,6 @@ export function expandirMacrosCamera(pernas = [], contexto = {}) {
     } = p;
 
     if (estilo === "mergulho") {
-      // Se é a primeira perna (at === 0): semeia pose inclinada em t=0 e assenta plano
       if (saida.length === 0) {
         const inicio = Math.max(0.12, at || 0.2);
         const rxIni = Number.isFinite(p.rx) ? Number(p.rx) : +(14 * incl).toFixed(2);
@@ -684,7 +993,6 @@ export function expandirMacrosCamera(pernas = [], contexto = {}) {
     }
 
     if (estilo === "revelacao") {
-      // Abertura/recuo dramático (muito expressivo em alvo: "geral" ou estação hero)
       const rxFim = Number.isFinite(p.rx) ? Number(p.rx) : p.alvo === "geral" ? +(14 * incl).toFixed(2) : 0;
       const ryFim = Number.isFinite(p.ry) ? Number(p.ry) : 0;
       if (saida.length === 0) {
@@ -713,7 +1021,6 @@ export function expandirMacrosCamera(pernas = [], contexto = {}) {
     }
 
     if (estilo === "orbita") {
-      // Chega suavemente e faz um arco de paralaxe 3D em torno do alvo (ideal para inspeção)
       const ang = Number.isFinite(p.anguloOrbita) ? Number(p.anguloOrbita) : +(9 * incl).toFixed(2);
       const rxOrb = Number.isFinite(p.rx) ? Number(p.rx) : +(6 * incl).toFixed(2);
       const durChegada = saida.length === 0 ? 0 : +(durTotal * 0.48).toFixed(2);
@@ -756,8 +1063,33 @@ export function expandirMacrosCamera(pernas = [], contexto = {}) {
       continue;
     }
 
+    if (estilo === "salto") {
+      const arco = Number.isFinite(p.arco) ? Number(p.arco) : Math.round(-340 * incl);
+      saida.push({
+        ...base,
+        arco,
+        at,
+        dur: durTotal,
+        ease: p.ease || "power2.inOut",
+        blur: p.blur ?? true,
+      });
+      continue;
+    }
+
+    if (estilo === "trilha") {
+      saida.push({
+        ...base,
+        seguir: p.seguir ?? "auto",
+        at,
+        dur: durTotal,
+        ease: p.ease || "power2.inOut",
+        blur: p.blur ?? true,
+      });
+      continue;
+    }
+
     throw new Error(
-      `canvas: estilo de câmera "${estilo}" inválido — use "mergulho", "sobrevoo", "revelacao" ou "orbita"`,
+      `canvas: estilo de câmera "${estilo}" inválido — use "mergulho", "sobrevoo", "revelacao", "orbita", "salto" ou "trilha"`,
     );
   }
 
@@ -813,6 +1145,322 @@ export function gerarCameraAuto(estacoes = [], cameraCfg = [], durCena = 15) {
   }
 
   return pernas;
+}
+
+function pernaMiraEstacao(perna, estId) {
+  if (!perna) return false;
+  if (Array.isArray(perna.alvo)) {
+    return perna.alvo.some((x) => extrairIdEstacao(String(x)) === estId);
+  }
+  return extrairIdEstacao(perna.alvo) === estId;
+}
+
+/**
+ * Calcula instantes de chegada (`chegada`), pouso (`pouso`) e partida (`saida`) da câmera em cada estação.
+ * Usado para resolver `tempoRelativo` e expressões `@chegada+0.3`, `@pouso+0.2`, `@saida-0.3` e `=abs`.
+ */
+export function mapearTemposEstacoes(estacoes = [], pernas = [], durCena = null) {
+  const mapa = new Map();
+  const durFallback = Number.isFinite(Number(durCena)) && Number(durCena) > 0 ? Number(durCena) : null;
+
+  for (const est of estacoes) {
+    let idxChegada = -1;
+    let info = null;
+    for (let i = 0; i < pernas.length; i += 1) {
+      const p = pernas[i];
+      if (!pernaMiraEstacao(p, est.id)) continue;
+      const at = Number.isFinite(p._at) ? Number(p._at) : Number.isFinite(p.at) ? Number(p.at) : i === 0 ? 0 : i * 3;
+      const dur = Number.isFinite(p.dur) ? Math.max(0, Number(p.dur)) : i === 0 ? 0 : 1.15;
+      idxChegada = i;
+      info = { chegada: +at.toFixed(2), pouso: +(at + dur).toFixed(2) };
+      break;
+    }
+
+    if (!info) {
+      mapa.set(est.id, {
+        chegada: 0,
+        pouso: 0,
+        saida: durFallback != null ? +durFallback.toFixed(2) : 3,
+      });
+      continue;
+    }
+
+    let saida = null;
+    for (let j = idxChegada + 1; j < pernas.length; j += 1) {
+      const p = pernas[j];
+      if (!p || pernaMiraEstacao(p, est.id)) continue;
+      const atSai = Number.isFinite(p._at) ? Number(p._at) : Number.isFinite(p.at) ? Number(p.at) : j * 3;
+      if (atSai >= info.chegada) {
+        saida = +atSai.toFixed(2);
+        break;
+      }
+    }
+
+    if (saida == null) {
+      saida =
+        durFallback != null && durFallback >= info.pouso
+          ? +durFallback.toFixed(2)
+          : +(info.pouso + 3).toFixed(2);
+    }
+
+    mapa.set(est.id, { ...info, saida });
+  }
+  return mapa;
+}
+
+const CHAVES_TEMPO_REL = new Set(["at", "at2", "marcaAt"]);
+const RE_RELATIVO = /^@(chegada|pouso|saida)([+-]\d+(?:\.\d+)?)?$/i;
+const RE_ABS = /^=(\d+(?:\.\d+)?)$/;
+
+function resolverValorRelativo(val, temposEst, modoNumerico) {
+  if (typeof val === "string") {
+    const s = val.trim();
+    const mAbs = RE_ABS.exec(s);
+    if (mAbs) {
+      return Math.max(0, +Number(mAbs[1]).toFixed(2));
+    }
+    const m = RE_RELATIVO.exec(s);
+    if (!m) return val;
+    const chave = m[1].toLowerCase();
+    const base =
+      chave === "pouso"
+        ? temposEst.pouso
+        : chave === "saida"
+          ? (temposEst.saida ?? temposEst.pouso)
+          : temposEst.chegada;
+    const delta = m[2] ? Number(m[2]) : 0;
+    return Math.max(0, +(base + delta).toFixed(2));
+  }
+  if (typeof val === "number" && Number.isFinite(val) && modoNumerico) {
+    const base = modoNumerico === "pouso" ? temposEst.pouso : temposEst.chegada;
+    return Math.max(0, +(base + val).toFixed(2));
+  }
+  return val;
+}
+
+function resolverNoRelativo(no, temposEst, modoNumerico, dentroDeT = false) {
+  if (Array.isArray(no)) {
+    return no.map((item) => resolverNoRelativo(item, temposEst, modoNumerico, false));
+  }
+  if (!no || typeof no !== "object") return no;
+
+  const copia = {};
+  for (const [k, v] of Object.entries(no)) {
+    const ehTempo = CHAVES_TEMPO_REL.has(k) || dentroDeT;
+    if (ehTempo && (typeof v === "string" || typeof v === "number")) {
+      copia[k] = resolverValorRelativo(v, temposEst, modoNumerico);
+      continue;
+    }
+    const objT = k === "t" && v && typeof v === "object" && !Array.isArray(v);
+    copia[k] = resolverNoRelativo(v, temposEst, modoNumerico, objT ? true : dentroDeT);
+  }
+  return copia;
+}
+
+/**
+ * Resolve tempos relativos dentro das estações:
+ * - Expressões explícitas `"@chegada+0.2"`, `"@pouso+0.3"`, `"@saida-0.3"` e `"=12.4"` funcionam em qualquer estação;
+ * - Quando `est.tempoRelativo` (ou `tempoRelativoGlobal`) é `true | "chegada" | "pouso"`,
+ *   também desloca valores numéricos `at`/`at2`/`marcaAt`/`passos[].at` relativos à chegada/pouso!
+ */
+export function resolverTemposRelativosEstacoes(
+  estacoes = [],
+  pernas = [],
+  tempoRelativoGlobal = false,
+  durCena = null,
+) {
+  const temposMapa = mapearTemposEstacoes(estacoes, pernas, durCena);
+  return estacoes.map((est) => {
+    const tEst = temposMapa.get(est.id) || { chegada: 0, pouso: 0, saida: durCena ?? 3 };
+    const cfgEst = est.tempoRelativo !== undefined ? est.tempoRelativo : tempoRelativoGlobal;
+    const modoNumerico =
+      cfgEst === "pouso" ? "pouso" : cfgEst === true || cfgEst === "chegada" ? "chegada" : null;
+
+    const pecasBase = Array.isArray(est.pecas)
+      ? est.pecas.map((p, idx) => {
+          if (
+            modoNumerico &&
+            tEst.chegada > 0 &&
+            p &&
+            typeof p === "object" &&
+            p.at === undefined &&
+            !["fundo", "regua"].includes(p.tipo)
+          ) {
+            const atraso = +(0.1 + idx * 0.14).toFixed(2);
+            return { ...p, at: atraso };
+          }
+          return p;
+        })
+      : est.pecas;
+
+    const pecas = Array.isArray(pecasBase)
+      ? resolverNoRelativo(pecasBase, tEst, modoNumerico, false)
+      : pecasBase;
+    const aparecer =
+      est.aparecer && typeof est.aparecer === "object"
+        ? resolverNoRelativo(est.aparecer, tEst, modoNumerico, false)
+        : est.aparecer;
+
+    return {
+      ...est,
+      pecas,
+      aparecer,
+      _temposCamera: tEst,
+    };
+  });
+}
+
+/**
+ * Calcula retângulos de zonas/regiões do mapa envolvendo subconjuntos de estações.
+ */
+export function calcularGeometriaZonas(zonas = [], estacoes = []) {
+  if (!Array.isArray(zonas) || !zonas.length) return [];
+  const porId = new Map(estacoes.map((e) => [e.id, e]));
+
+  return zonas
+    .map((z, idx) => {
+      if (!z || typeof z !== "object") return null;
+      const padRaw = Number.isFinite(z.pad) ? Number(z.pad) : Number.isFinite(z.padding) ? Number(z.padding) : 84;
+      const pad = padRaw;
+      const padTopo = Number.isFinite(z.padTopo) ? Number(z.padTopo) : z.rotulo ? pad + 44 : pad;
+      let x = Number(z.x);
+      let y = Number(z.y);
+      let w = Number(z.w);
+      let h = Number(z.h);
+      let zPlane = Number.isFinite(z.z) ? Number(z.z) : -24;
+      let baseZ = zPlane;
+      let offsetZ = 0;
+      let rx = Number.isFinite(z.rx) ? Number(z.rx) : 0;
+      let ry = Number.isFinite(z.ry) ? Number(z.ry) : 0;
+      let rz = Number.isFinite(z.rz) ? Number(z.rz) : 0;
+      let originX = null;
+      let originY = null;
+
+      if (Array.isArray(z.estacoes) && z.estacoes.length > 0) {
+        const sub = z.estacoes.map((id) => porId.get(id)).filter(Boolean);
+        if (sub.length > 0) {
+          const lim = limitesDoMundo(sub);
+          if (!Number.isFinite(x)) x = Math.round(lim.minX - pad);
+          if (!Number.isFinite(y)) y = Math.round(lim.minY - padTopo);
+          if (!Number.isFinite(w)) w = Math.round(lim.spanW + pad * 2);
+          if (!Number.isFinite(h)) h = Math.round(lim.spanH + padTopo + pad);
+          baseZ = Math.round(lim.avgZ);
+          offsetZ = Number.isFinite(z.z) ? Math.round(Number(z.z) - baseZ) : -26;
+          if (!Number.isFinite(z.z)) zPlane = baseZ + offsetZ;
+          originX = +(lim.midX - x).toFixed(2);
+          originY = +(lim.midY - y).toFixed(2);
+
+          if (z.herdarInclinacao !== false) {
+            const caixas = sub.map(caixaEstacao);
+            const mesmoAngulo = (chave) => {
+              const primeiro = caixas[0][chave];
+              return caixas.every((c) => Math.abs(c[chave] - primeiro) < 0.001) ? primeiro : 0;
+            };
+            if (!Number.isFinite(z.rx)) rx = mesmoAngulo("rx");
+            if (!Number.isFinite(z.ry)) ry = mesmoAngulo("ry");
+            if (!Number.isFinite(z.rz)) rz = mesmoAngulo("rz");
+          }
+        }
+      }
+
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+        return null;
+      }
+
+      return {
+        id: z.id || `zona-${idx + 1}`,
+        rotulo: z.rotulo || "",
+        cor: z.cor || "cyan",
+        opacidade: Number.isFinite(z.opacidade) ? Number(z.opacidade) : 0.08,
+        x,
+        y,
+        w,
+        h,
+        z: zPlane,
+        baseZ,
+        offsetZ,
+        rx: +rx.toFixed(3),
+        ry: +ry.toFixed(3),
+        rz: +rz.toFixed(3),
+        originX: originX ?? +(w / 2).toFixed(2),
+        originY: originY ?? +(h / 2).toFixed(2),
+      };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * PRNG determinístico Mulberry32 (100% seek-safe, sem Math.random()).
+ */
+function criarPrng(seed = 1337) {
+  let a = (Number(seed) || 1337) >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Gera partículas ou planos de atmosfera 3D 100% determinísticos dentro dos limites do mundo.
+ * Tipos: "poeira" | "estrelas" | "grid-3d".
+ */
+export function gerarAtmosfera3D(atmosferaCfg, lim, W = 1920, H = 1080) {
+  if (!atmosferaCfg || atmosferaCfg === false) return null;
+  const cfg = typeof atmosferaCfg === "string" ? { tipo: atmosferaCfg } : { tipo: "poeira", ...atmosferaCfg };
+  const tipo = cfg.tipo || "poeira";
+  if (!["poeira", "estrelas", "grid-3d"].includes(tipo)) {
+    throw new Error(`canvas: atmosfera "${tipo}" inválida — use "poeira", "estrelas" ou "grid-3d"`);
+  }
+
+  const rand = criarPrng(cfg.seed ?? 4207);
+  const cor = cfg.cor || "cyan";
+  const opBase = Number.isFinite(cfg.opacidade) ? Number(cfg.opacidade) : tipo === "grid-3d" ? 0.22 : 0.52;
+
+  if (tipo === "grid-3d") {
+    return {
+      tipo: "grid-3d",
+      cor,
+      opacidade: opBase,
+      x: Math.round((lim?.minX ?? 0) - W * 0.6),
+      y: Math.round((lim?.minY ?? 0) - H * 0.6),
+      w: Math.round((lim?.spanW ?? W) + W * 1.2),
+      h: Math.round((lim?.spanH ?? H) + H * 1.2),
+      z: Number.isFinite(cfg.z) ? Number(cfg.z) : -140,
+      itens: [],
+    };
+  }
+
+  const qtd = Number.isFinite(cfg.quantidade)
+    ? Math.max(4, Math.min(24, Math.round(cfg.quantidade)))
+    : tipo === "estrelas"
+      ? 18
+      : 16;
+
+  const minX = (lim?.minX ?? 0) - W * 0.45;
+  const maxX = (lim?.maxX ?? W) + W * 0.45;
+  const minY = (lim?.minY ?? 0) - H * 0.45;
+  const maxY = (lim?.maxY ?? H) + H * 0.45;
+
+  const itens = [];
+  for (let i = 0; i < qtd; i += 1) {
+    const x = +(minX + rand() * (maxX - minX)).toFixed(1);
+    const y = +(minY + rand() * (maxY - minY)).toFixed(1);
+    const z = tipo === "estrelas"
+      ? Math.round(-620 + rand() * 520)
+      : Math.round(-360 + rand() * 540);
+    const r = tipo === "estrelas"
+      ? +(1.8 + rand() * 3.2).toFixed(1)
+      : +(3 + rand() * 7).toFixed(1);
+    const op = +(opBase * (0.35 + rand() * 0.65)).toFixed(2);
+    const fase = +(rand() * Math.PI * 2).toFixed(3);
+    const amp = +(tipo === "estrelas" ? 6 + rand() * 10 : 14 + rand() * 26).toFixed(1);
+    itens.push({ x, y, z, r, op, fase, amp });
+  }
+
+  return { tipo, cor, opacidade: opBase, itens };
 }
 
 /**

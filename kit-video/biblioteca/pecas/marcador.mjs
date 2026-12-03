@@ -66,8 +66,8 @@ function pontosCaixa(w, h) {
   canto(x0 + r, y1 - r, Math.PI / 2);
   reta(x0, y1 - r, x0, y0 + r, 8);
   canto(x0 + r, y0 + r, Math.PI);
-  // sobrepassa um pouco o ponto de entrada, como a caneta que não fecha exato
-  reta(x0, y0 + r, x0 + r + 32, y0 - 2, 8);
+  // sobrepassa um pouco o ponto de entrada ao longo da borda superior, sem cruzar o canto
+  reta(x0 + r, y0, x0 + r + 54, y0 - 2, 8);
 
   return [pts];
 }

@@ -28,9 +28,9 @@ export function montar({ id, valores = {}, formato = "16:9" }) {
     body: `
   <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}">
     <div style="position:absolute;left:${left}px;top:${top}px;display:flex;align-items:center;gap:18px" data-at="0.1" data-anim="fade">
-      ${rotulo ? `<p class="tag" data-layout-ignore style="font-size:19px;letter-spacing:.22em">${rotulo}</p>` : ""}
+      ${rotulo ? `<p class="tag" data-layout-ignore style="font-size:24px;letter-spacing:.16em">${rotulo}</p>` : ""}
       <div style="display:flex;gap:8px">${barras}</div>
-      <p class="small" data-layout-ignore style="font-family:var(--body);font-weight:800;font-size:18px;color:var(--ink-dim)">${atual}/${total}</p>
+      <p class="small" data-layout-ignore style="font-family:var(--body);font-weight:800;font-size:24px;color:var(--ink-dim)">${atual}/${total}</p>
     </div>
   </div>`,
   };

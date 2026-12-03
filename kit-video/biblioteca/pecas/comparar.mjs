@@ -26,7 +26,7 @@ function painel(lado, { ciano = false } = {}) {
        ${texto ? `<div style="font-family:var(--body);font-size:28px;line-height:1.35;color:var(--ink-soft);margin-top:10px">${texto}</div>` : ""}`;
 
   return `<div class="${classe}" style="flex:1;min-width:0;padding:32px 34px;display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;align-items:center;gap:10px;font-family:var(--body);font-weight:800;font-size:20px;letter-spacing:.16em;text-transform:uppercase;color:${cor}">
+      <div style="display:flex;align-items:center;gap:10px;font-family:var(--body);font-weight:800;font-size:28px;letter-spacing:.10em;text-transform:uppercase;color:${cor}">
         <span style="width:8px;height:8px;border-radius:50%;background:${cor};box-shadow:0 0 10px ${cor}"></span>${rotulo}
       </div>
       <div style="flex:1;display:flex;flex-direction:column;gap:10px;justify-content:center;min-height:0">${conteudo}</div>
@@ -54,7 +54,7 @@ export function montar(p = {}) {
   return {
     html: envolver(
       p,
-      `<div style="width:${px(w)};display:flex;align-items:stretch;gap:${px(gap)}${h ? `;height:${px(h)}` : ""}" ${entrada(p, { anim, at })}>
+      `<div style="width:${px(w)};max-width:100%;display:flex;align-items:stretch;gap:${px(gap)}${h ? `;height:${px(h)}` : ""}" ${entrada(p, { anim, at })}>
         <div style="flex:1;display:flex" data-at="${at}" data-anim="slideL">${painel(esquerda)}</div>
         ${meio}
         <div style="flex:1;display:flex" data-at="${(at + 0.25).toFixed(2)}" data-anim="slideR">${painel(direita, { ciano: destaque !== "esquerda" })}</div>

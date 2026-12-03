@@ -16,7 +16,14 @@ import os
 import shutil
 import sys
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    sys.stderr.write(
+        "Erro: biblioteca Pillow (PIL) não está instalada.\n"
+        "Instale com: apt-get install -y python3-pil  (ou: pip install Pillow)\n"
+    )
+    sys.exit(1)
 
 
 def limpar(caminho: str) -> None:

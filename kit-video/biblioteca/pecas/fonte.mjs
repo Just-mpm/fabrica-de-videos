@@ -27,10 +27,10 @@ export function montar(p = {}) {
   return {
     html: envolver(
       p,
-      `<div style="width:${px(w)};padding:28px 34px 26px;border-radius:var(--r-md);background:rgba(var(--panel-rgb),.66);border:1px solid var(--line);border-left:3px solid var(--cyan)" ${entrada(p, { anim, at })}>
+      `<div style="width:${px(w)};max-width:100%;padding:28px 34px 26px;border-radius:var(--r-md);background:rgba(var(--panel-rgb),.66);border:1px solid var(--line);border-left:3px solid var(--cyan)" ${entrada(p, { anim, at })}>
         <div data-layout-ignore style="font-family:var(--display);font-weight:700;font-size:86px;line-height:.62;color:rgba(var(--cyan-rgb),.42)">“</div>
         <div style="margin-top:14px;font-family:var(--body);font-size:${tamanho}px;line-height:1.42;color:var(--ink)">${texto}</div>
-        <div data-layout-ignore style="margin-top:20px;font-family:var(--body);font-weight:700;font-size:21px;letter-spacing:.06em;color:var(--cyan)">${credito}</div>
+        <div data-layout-ignore style="margin-top:20px;font-family:var(--body);font-weight:700;font-size:28px;letter-spacing:.04em;color:var(--cyan)">${credito}</div>
       </div>`,
     ),
   };

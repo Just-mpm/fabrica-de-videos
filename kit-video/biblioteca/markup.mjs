@@ -66,7 +66,7 @@ export const iconEl = (name, size = 56, color = "var(--ink)") =>
 
 /* linha de luz desenhada sob uma palavra (o runtime anima o path com data-anim="sublinha") */
 export const sub = (text, cor = "var(--cyan)", attrs = "") =>
-  `<span class="sublinha" style="color:${cor}" ${attrs}>${text}<svg viewBox="0 0 300 26" preserveAspectRatio="none" aria-hidden="true"><path d="M4 17 C 70 6, 150 22, 296 8" pathLength="1" stroke="${cor}" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="1" stroke-dashoffset="1"/></svg></span>`;
+  `<span class="sublinha" style="color:${cor}" ${attrs}>${text}<svg viewBox="0 0 300 26" preserveAspectRatio="none" aria-hidden="true"><path d="M4 17 C 70 6, 150 22, 296 8" pathLength="1" stroke="${cor}" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/></svg></span>`;
 
 /* marca-texto de luz que acende da esquerda para a direita (data-anim="marca") */
 export const marca = (text) => `<span class="marca">${text}</span>`;

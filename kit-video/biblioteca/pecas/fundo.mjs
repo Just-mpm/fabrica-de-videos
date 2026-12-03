@@ -60,7 +60,7 @@ function circuito(op, W = 1920, H = 1080) {
     const x2 = x1 + (daEsquerda ? (120 + rnd() * 220) * sx : -(120 + rnd() * 220) * sx);
     const d = `M${x0} ${y0.toFixed(0)} L${x1.toFixed(0)} ${y0.toFixed(0)} L${x1.toFixed(0)} ${y1.toFixed(0)} L${x2.toFixed(0)} ${y1.toFixed(0)}`;
     trilhas.push(
-      `<path d="${d}" fill="none" stroke="var(--cyan)" stroke-width="1.4" opacity="${(0.34 * op).toFixed(2)}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${(0.15 + i * 0.09).toFixed(2)}" data-anim="draw" data-dur="1.1"/>`,
+      `<path d="${d}" fill="none" stroke="var(--cyan)" stroke-width="1.4" opacity="${(0.34 * op).toFixed(2)}" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${(0.15 + i * 0.09).toFixed(2)}" data-anim="draw" data-dur="1.1"/>`,
     );
     pinos.push(
       `<circle cx="${x2.toFixed(0)}" cy="${y1.toFixed(0)}" r="4" fill="var(--cyan)" opacity="${(0.75 * op).toFixed(2)}" data-at="${(1.0 + i * 0.09).toFixed(2)}" data-anim="pop" data-dur="0.35"/>`,

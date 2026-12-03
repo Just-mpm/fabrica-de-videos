@@ -35,7 +35,7 @@ export function montar(p = {}) {
   const qUrl = num(t.url);
 
   const riscado = qRisca != null
-    ? `<svg class="pr-risco" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M2 27 C 60 20, 140 16, 298 12" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${qRisca}" data-anim="draw" data-dur="0.55"/></svg>`
+    ? `<svg class="pr-risco" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M2 27 C 60 20, 140 16, 298 12" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${qRisca}" data-anim="draw" data-dur="0.55"/></svg>`
     : "";
 
   const corpo = `<div class="pr-card" style="width:${px(w)};padding:${pxv(34)} ${pxv(38)};border-radius:${pxv(28)}px;gap:${pxv(26)}px">

@@ -181,7 +181,7 @@ export function montar(p = {}) {
 
   return {
     css: `
-    .es-painel{position:relative;display:flex;flex-direction:column;background:linear-gradient(165deg,rgba(var(--panel-2-rgb),.55),rgba(var(--bg-2-rgb),.92));border:1.5px solid rgba(var(--line-rgb),.28);box-shadow:inset 0 1px 0 rgba(var(--ink-rgb),.10),0 30px 70px rgba(var(--shadow-rgb),.55);backdrop-filter:blur(2px)}
+    .es-painel{position:relative;display:flex;flex-direction:column;background:linear-gradient(165deg,rgba(var(--panel-2-rgb),.65),rgba(var(--bg-2-rgb),.94));border:1.5px solid rgba(var(--line-rgb),.28);box-shadow:inset 0 1px 0 rgba(var(--ink-rgb),.10),0 30px 70px rgba(var(--shadow-rgb),.55)}
     .es-painel.es-apagado{filter:saturate(.22) brightness(.78)}
     .es-rotulo{font-family:var(--body);font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-dim);margin:-4px 2px 4px}
     .es-grade{position:relative;display:grid}

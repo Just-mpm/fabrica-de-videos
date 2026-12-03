@@ -60,7 +60,7 @@ export function montar(p = {}) {
         <span class="sa-pt"></span>
         <span class="sa-cod">${l.texto}</span>
         <span class="sa-est">${l.erro ? "erro" : "ok"}</span>
-        ${l.erro ? `<svg class="sa-risco" viewBox="0 0 200 24" preserveAspectRatio="none"><path d="M2 16 C 60 10, 130 8, 198 12" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${risco}" data-anim="draw" data-dur="0.4"/></svg>` : ""}
+        ${l.erro ? `<svg class="sa-risco" viewBox="0 0 200 24" preserveAspectRatio="none"><path d="M2 16 C 60 10, 130 8, 198 12" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${risco}" data-anim="draw" data-dur="0.4"/></svg>` : ""}
       </div>`;
     })
     .join("");
@@ -76,7 +76,7 @@ export function montar(p = {}) {
       <svg class="sa-porta" viewBox="0 0 900 770" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible" fill="none">
         <path d="M652 402 C 640 470 638 560 646 662 C 700 676 760 676 800 662 C 810 560 808 470 796 402 Z"
           stroke="var(--cyan)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"
-          pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"
+          pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"
           data-at="${qPorta}" data-anim="draw" data-dur="1.0" style="filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),.75))"/>
       </svg>
       <div class="sa-clique" style="left:${(86).toFixed(0)}%;top:${(48).toFixed(0)}%"

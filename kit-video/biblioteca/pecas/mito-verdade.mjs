@@ -22,8 +22,8 @@ export function montar(p = {}) {
 
   if (!mito || !verdade) throw new Error("mito-verdade: informe `mito` e `verdade`");
 
-  const rotulo = (texto, cor, icone) => `<div data-layout-ignore style="display:flex;align-items:center;gap:10px;font-family:var(--body);font-weight:800;font-size:20px;letter-spacing:.16em;text-transform:uppercase;color:${cor}">
-      <span style="width:18px;height:18px;display:inline-flex">${icone}</span>${texto}
+  const rotulo = (texto, cor, icone) => `<div data-layout-ignore style="display:flex;align-items:center;gap:10px;font-family:var(--body);font-weight:800;font-size:28px;letter-spacing:.10em;text-transform:uppercase;color:${cor}">
+      <span style="width:22px;height:22px;display:inline-flex">${icone}</span>${texto}
     </div>`;
 
   const ladoMito = `<div style="flex:1;min-width:0;padding:30px 32px;border-radius:var(--r-md);background:rgba(var(--red-rgb),.12);border:1px solid rgba(var(--red-rgb),.32)" data-at="${at}" data-anim="slideL">
@@ -32,7 +32,7 @@ export function montar(p = {}) {
         <div style="position:relative;display:inline-block;max-width:100%">
           <div style="font-family:var(--body);font-weight:600;font-size:36px;line-height:1.3;color:var(--ink-soft)">${mito}</div>
           <svg viewBox="0 0 300 60" preserveAspectRatio="none" style="position:absolute;left:-1.5%;top:4%;width:103%;height:92%;overflow:visible" fill="none" stroke="var(--red)" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke">
-            <path d="M4 44 C 78 30, 196 36, 296 22" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${(at + 0.55).toFixed(2)}" data-anim="draw" data-dur="0.55"/>
+            <path d="M4 44 C 78 30, 196 36, 296 22" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${(at + 0.55).toFixed(2)}" data-anim="draw" data-dur="0.55"/>
           </svg>
         </div>
       </div>
@@ -46,7 +46,7 @@ export function montar(p = {}) {
   return {
     html: envolver(
       p,
-      `<div style="width:${px(w)};display:flex;align-items:stretch;gap:${px(gap)}" ${entrada(p, { anim, at: 0.15 })}>${ladoMito}${ladoVerdade}</div>`,
+      `<div style="width:${px(w)};max-width:100%;display:flex;align-items:stretch;gap:${px(gap)}" ${entrada(p, { anim, at: 0.15 })}>${ladoMito}${ladoVerdade}</div>`,
     ),
   };
 }

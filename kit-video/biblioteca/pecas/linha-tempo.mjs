@@ -53,7 +53,7 @@ export function montar(p = {}) {
       <line x1="${esq}" y1="${meio}" x2="${dir}" y2="${meio}" stroke="var(--cyan)" stroke-width="2" opacity=".5" style="filter:blur(4px)"/>
     </svg>`
     : `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="position:absolute;inset:0" fill="none">
-      <line x1="${esq}" y1="${meio}" x2="${dir}" y2="${meio}" stroke="rgba(var(--line-rgb),.32)" stroke-width="2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-at="${at}" data-anim="draw" data-dur="1.1"/>
+      <line x1="${esq}" y1="${meio}" x2="${dir}" y2="${meio}" stroke="rgba(var(--line-rgb),.32)" stroke-width="2" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" data-at="${at}" data-anim="draw" data-dur="1.1"/>
       <line x1="${esq}" y1="${meio}" x2="${dir}" y2="${meio}" stroke="var(--cyan)" stroke-width="2" opacity=".5" style="filter:blur(4px)" data-at="${(at + 0.2).toFixed(2)}" data-anim="growX" data-dur="1.1"/>
     </svg>`;
 

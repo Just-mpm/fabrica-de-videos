@@ -104,7 +104,7 @@ export function montar(p = {}) {
       return `<div class="af-item">
         <span class="af-caixa" ${quando(q)}${q != null ? ' data-anim="pop" data-dur="0.32"' : ""}>
           <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.8 12.6l4.6 4.6L19.2 6.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" ${quando(q != null ? +(q + 0.22).toFixed(2) : null)}${q != null ? ' data-anim="draw" data-dur="0.34"' : ""}/>
+            <path d="M4.8 12.6l4.6 4.6L19.2 6.6" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" ${quando(q != null ? +(q + 0.22).toFixed(2) : null)}${q != null ? ' data-anim="draw" data-dur="0.34"' : ""}/>
           </svg>
         </span>
         <i class="af-linha" style="width:${68 - i * 8}%"></i>

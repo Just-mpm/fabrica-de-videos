@@ -256,15 +256,14 @@ O `CATALOGO.md` passa a listá-la no próximo build. Não edite o catálogo à m
 
 ## 3. Boas práticas para cenas `canvas` (2.5D) e `custom` (HTML/GSAP)
 
-### No bloco `canvas` (Infinite Canvas 2.5D v2.1)
+### No bloco `canvas` (Infinite Canvas 2.5D v3)
 
-- **Leitura acontece no pouso:** ângulos inclinados (`rx`/`ry`) e *motion blur* são para o voo e a chegada; sempre assente a câmera plana (`rx: 0, ry: 0`) por ≥ 1 s onde o espectador precisa ler texto. Os macros (`estilo: "mergulho" | "sobrevoo" | "orbita" | "revelacao"`) já garantem o pouso plano automaticamente.
-- **Mapas grandes sem calculadora:** com 4–12 estações, declare `layout: "grade" | "trilha" | "espiral"`, `conectores: "auto"` e opcionalmente `camera: "auto"` para gerar coordenadas, trilhas e voos em uma linha. Se uma estação especial precisar de posição exata, basta escrever `x`/`y`/`z` nela — os valores manuais sempre vencem o layout automático.
-- **Partículas, holofote e minimapa:** `pulso` (cometas nos conectores) e `focoDestaque` (borda viva na estação em foco) vêm ligados por padrão (`false` desliga). Para vídeos explicativos com muitas estações, ative `minimapa: true` — ele fica fora do `.cv-stage` (sem motion blur nem distorção 3D) e desaparece sozinho quando a câmera abre em `alvo: "geral"`.
-- **Mantenha `.cv-world` limpo:** nunca adicione `filter`, `opacity < 1` ou `overflow: hidden` no container `.cv-world` (isso achata `preserve-3d`). O *motion blur* de viagem vive na lente (`.cv-stage`) e o *Depth of Field* (`--dof`) vive em cada estação individual.
-- **Orçamento do eixo Z:** evite aproximar uma estação além de ~60% da `perspectiva` (padrão `1100px`) — o compilador avisa no build se passar do limite.
-- **Use `alvo` por nome (ou `"geral"`):** em vez de calcular deslocamentos manuais, aponte `alvo: "est-2"` para a câmera centralizar a estação automaticamente em 16:9 e 9:16.
-- **Sincronia com a fala:** `at: "palavra"` funciona tanto nas peças dentro das estações quanto nas pernas da `camera` (incluindo macros) e nos `conectores` SVG.
+- **Leitura acontece no pouso:** ângulos inclinados (`rx`/`ry`/`rz`) e *motion blur* são para o voo e a chegada; sempre assente a câmera plana por ≥ 1 s onde o espectador lê texto. Os macros (`mergulho`, `sobrevoo`, `orbita`, `revelacao`, `salto`, `trilha`) garantem pouso legível — e em estações inclinadas (`ry: 14`), use `alinhar: true` na perna da câmera.
+- **Camadas `z` internas e `preserve-3d` intacto:** peças com `z` diferente de zero são embrulhadas automaticamente em `.cv-camada-z` (fora do elemento animado por GSAP), evitando conflito de transform. Estações em foco recebem `filter: none` para manter o diorama 3D nítido.
+- **Tempo relativo (`tempoRelativo: true`):** escreva `at: 0.2`, `"@chegada+0.2"` ou `"@pouso+0.3"` nas peças da estação sem precisar recalcular timestamps quando mudar a duração dos voos da câmera.
+- **Mapas grandes sem calculadora:** `layout: "grade" | "trilha" | "espiral" | "hub" | "arvore" | "corredor-z"`, `zonas: [...]`, `conectores: "auto"` (com `rotulo` opcional) e `camera: "auto"` geram o mapa inteiro em poucas linhas; valores manuais sempre vencem.
+- **Estações `custom`, atmosfera e clima:** combine estações `tipo: "custom"` (HTML/SVG/GSAP inline ou `src`), `atmosfera: "poeira"|"estrelas"|"grid-pulso"` (seed determinística), `acento` por perna da câmera (`cyan`, `amber`, `lime`, `violet`, `blue`, `red`) e `sfxAuto: true`.
+- **Orçamento do eixo Z e sincronia:** evite aproximar uma estação além de ~60% da `perspectiva` (exceto no `corredor-z`, que faz fade automático perto da lente). `at: "palavra"` funciona em peças, `passos`, conectores e pernas de câmera.
 
 ### No bloco `custom` (Escape Hatch HTML/GSAP)
 

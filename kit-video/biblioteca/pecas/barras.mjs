@@ -47,7 +47,7 @@ export function montar(p = {}) {
       const altura = Math.max(6, Math.round((it.valor / topo) * areaH));
       const quando = num(it.at) ?? +(base0 + i * 0.32).toFixed(2);
       const cor = it.cor ?? "var(--cyan)";
-      return `<div class="ba-valor" style="left:${(cx - passo / 2).toFixed(1)}px;width:${passo.toFixed(1)}px;bottom:${h - baseY + altura + 12}px;color:${cor};font-size:${Math.round(colW * 0.34)}px"
+      return `<div class="ba-valor" style="left:${(cx - passo / 2).toFixed(1)}px;width:${passo.toFixed(1)}px;bottom:${h - baseY + altura + 12}px;color:${cor};font-size:${Math.max(28, Math.round(colW * 0.34))}px"
           data-at="${(quando + 0.55).toFixed(2)}" data-anim="fade" data-dur="0.4">${it.valorTexto ?? String(it.valor).replace(".", ",")}%</div>
         <div class="ba-barra" style="left:${(cx - colW / 2).toFixed(1)}px;width:${colW.toFixed(1)}px;height:${altura}px;bottom:${h - baseY}px;--cor:${cor}"
           data-at="${quando}" data-anim="growY" data-dur="0.8"></div>
