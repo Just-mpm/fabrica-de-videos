@@ -2,11 +2,10 @@
 /* ============================================================
    WRAPPER HYPERFRAMES — KIT-VIDEO v3 (`motor/hf.mjs`)
    - Localiza automaticamente `node_modules/.bin/hyperframes` no workspace
-     (fallback: `npx --yes hyperframes@0.9.104`).
-   - Protege `canal/` contra sujeira `.hf-tmp` / `.hyperframes`:
-     executa `lint`, `check`, `snapshot` e `render` em staging seguro
-     em `/tmp/kit-video-workspace/active/hf-stage/` (ou limpa `.hf-tmp`
-     e `.hyperframes` ao finalizar).
+     (suporte Windows `.cmd`/`.exe` e Unix; fallback `npx hyperframes@0.9.104`).
+   - Limpa `.hf-tmp` e `.hyperframes` ao finalizar quando executa em `kit-video/`
+     (exceto `snapshot --keep` fora de staging) e suporta `--staging` opt-in
+     em diretório temporário do sistema (`os.tmpdir()`).
    - Em composições 9:16 (1080×1920), injeta automaticamente
      `--safe-zone shorts` e `--caption-zone x0=0;y0=.82;x1=1;y1=1` em `check` quando não informado.
    ============================================================ */
@@ -21,16 +20,33 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const KIT_DIR = path.resolve(__dirname, "..");
 
-function localizarBinarioHyperframes(inicio = KIT_DIR) {
+export function localizarBinarioHyperframes(inicio = KIT_DIR, platform = process.platform) {
+  const binNames =
+    platform === "win32"
+      ? ["hyperframes.cmd", "hyperframes.exe", "hyperframes"]
+      : ["hyperframes"];
+
   let atual = path.resolve(inicio);
   for (let i = 0; i < 8; i += 1) {
-    const bin = path.join(atual, "node_modules", ".bin", "hyperframes");
-    if (fs.existsSync(bin)) return { cmd: bin, prefixArgs: [] };
+    for (const name of binNames) {
+      const bin = path.join(atual, "node_modules", ".bin", name);
+      if (fs.existsSync(bin)) {
+        return {
+          cmd: bin,
+          prefixArgs: [],
+          shell: platform === "win32" && bin.toLowerCase().endsWith(".cmd"),
+        };
+      }
+    }
     const pai = path.dirname(atual);
     if (pai === atual) break;
     atual = pai;
   }
-  return { cmd: "npx", prefixArgs: ["--yes", "hyperframes@0.9.104"] };
+  return {
+    cmd: platform === "win32" ? "npx.cmd" : "npx",
+    prefixArgs: ["--yes", "hyperframes@0.9.104"],
+    shell: platform === "win32",
+  };
 }
 
 function detectarVertical(dirAlvo) {
@@ -51,8 +67,9 @@ export function aplicarFlagsVerticais(subcmd, flags, vertical) {
   return resultado;
 }
 
-function limparSujeiraHf(dirAlvo) {
-  for (const nome of [".hf-tmp", ".hyperframes"]) {
+function limparSujeiraHf(dirAlvo, { preservarTmp = false } = {}) {
+  const alvos = preservarTmp ? [".hyperframes"] : [".hf-tmp", ".hyperframes"];
+  for (const nome of alvos) {
     const p = path.join(dirAlvo, nome);
     if (fs.existsSync(p)) {
       fs.rmSync(p, { recursive: true, force: true });
@@ -82,7 +99,7 @@ function main() {
   const args = process.argv.slice(2);
   const subcmd = args[0];
   if (!subcmd) {
-    console.error("Uso: node motor/hf.mjs <lint|check|snapshot|render|preview|publish> [dir] [...flags]");
+    console.error("Uso: node motor/hf.mjs <lint|check|snapshot|render|preview|publish> [dir] [--staging] [...flags]");
     process.exit(1);
   }
 
@@ -90,7 +107,16 @@ function main() {
 
   // Detecta se o primeiro argumento posicional é um diretório de projeto
   let dirAlvo = KIT_DIR;
-  let flags = [...resto];
+  let flags = [];
+  let pediuStaging = false;
+  for (const item of resto) {
+    if (item === "--staging") {
+      pediuStaging = true;
+    } else {
+      flags.push(item);
+    }
+  }
+
   if (flags[0] && !flags[0].startsWith("-")) {
     const cand = path.resolve(KIT_DIR, flags[0]);
     if (fs.existsSync(cand) && fs.statSync(cand).isDirectory()) {
@@ -99,9 +125,9 @@ function main() {
     }
   }
 
-  const dentroDeCanal = dirAlvo.includes(`${path.sep}canal${path.sep}`);
+  const ehKitDir = path.resolve(dirAlvo) === KIT_DIR;
   const comandosComStaging = new Set(["lint", "check", "snapshot", "render"]);
-  const usarStaging = dentroDeCanal && comandosComStaging.has(subcmd);
+  const usarStaging = pediuStaging && comandosComStaging.has(subcmd);
 
   let dirExec = dirAlvo;
   const stageDir = path.join(os.tmpdir(), "kit-video-workspace", "active", "hf-stage");
@@ -122,18 +148,20 @@ function main() {
     }
   }
 
-  const { cmd, prefixArgs } = localizarBinarioHyperframes(KIT_DIR);
+  const { cmd, prefixArgs, shell } = localizarBinarioHyperframes(KIT_DIR);
   const finalArgs = [...prefixArgs, subcmd, dirExec, ...flags];
 
   const proc = spawnSync(cmd, finalArgs, {
     stdio: "inherit",
     cwd: KIT_DIR,
     env: process.env,
+    shell,
   });
 
-  // Limpeza garantida dentro de canal/ (nunca deixar .hf-tmp ou .hyperframes)
-  if (dentroDeCanal) {
-    limparSujeiraHf(dirAlvo);
+  // Limpeza garantida dentro do diretório do kit (preserva .hf-tmp se snapshot --keep sem staging)
+  if (ehKitDir) {
+    const preservarTmp = !usarStaging && subcmd === "snapshot" && flags.includes("--keep");
+    limparSujeiraHf(dirAlvo, { preservarTmp });
   }
   // Se snapshot com --keep em staging, informa onde ficaram os PNGs
   if (usarStaging && subcmd === "snapshot" && flags.includes("--keep")) {

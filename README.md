@@ -65,9 +65,9 @@ videos/                 ← uma pasta por vídeo entregue (roteiro, thumbnails, 
 8. **Teste** (dentro de `kit-video/`):
 
 ```powershell
-node build\build.mjs montagem\demo-livre.mjs
-npx --yes hyperframes@0.9.46 check
-npx --yes hyperframes@0.9.46 preview
+node motor/build.mjs montagem/demo-livre.mjs
+node motor/hf.mjs check
+node motor/hf.mjs preview
 ```
 
 Se o `check` terminar com `0 error(s)`, seu kit está de pé. Para ver como cada peça se comporta, rode também `demo-novas.mjs`, `demo-transicoes.mjs` e `teste-pecas.mjs`.
@@ -213,8 +213,8 @@ Como quero trabalhar:
    em vez de inventar um.
 7. Ao final, rode:
      cd kit-video
-     node build\build.mjs montagem\demo-livre.mjs
-     npx --yes hyperframes@0.9.46 check
+     node motor/build.mjs montagem/demo-livre.mjs
+     node motor/hf.mjs check
    e me diga em linguagem simples o que passou e o que ainda falta. Se der erro,
    conserte você mesmo antes de me devolver.
 

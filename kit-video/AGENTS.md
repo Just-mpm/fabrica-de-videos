@@ -42,15 +42,17 @@ COMO-CRIAR.md         ← como criar peça, testar e não quebrar o resto
 Comandos (Windows, macOS e Linux — AI Studio e OpenCode local):
 
 ```bash
-node motor/build.mjs montagem/demo-canvas.mjs
+node motor/build.mjs montagem/demo-canvas-v3.mjs
 node motor/build.mjs montagem/<slug>.mjs --episodio <slug>   # exporta pacote autocontido .render-source/ para o Feed
+node motor/build.mjs montagem/<slug>.mjs --mapa              # dry-run: timeline, estações, âncoras e diagnósticos
+node motor/build.mjs montagem/<slug>.mjs --strict --json     # bloqueia avisos e imprime resumo em JSON (--forcar ignora bloqueio)
 node motor/hf.mjs lint
 node motor/hf.mjs check                                       # em 9:16 ativa --caption-zone automaticamente
 node motor/hf.mjs snapshot --at 5.5,19 --no-end --keep
 node motor/hf.mjs render --quality delivery -o renders/<slug>.mp4
 ```
 
-O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponível, roda em staging seguro em `/tmp` (sem deixar `.hf-tmp` em `canal/`) e cai para `npx --yes hyperframes@0.9.104` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
+O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponível (Windows, macOS e Linux), limpa `.hf-tmp`/`.hyperframes` ao finalizar em `kit-video/` (com `--staging` opt-in em diretório temporário) e cai para `npx --yes hyperframes@0.9.104` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
 
 ### Como ler o `check`
 
@@ -73,7 +75,7 @@ O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponív
 | `film.css` com a paleta padrão | sua logomarca (`assets/logomarca.png`) |
 | fontes (Montserrat, Nunito, JetBrains Mono) | sua narração (`assets/audio/`) e sua trilha |
 | 15 efeitos sonoros + 7 do acervo | capturas de tela dos seus vídeos (`assets/imagens/`) |
-| 6 montagens de exemplo (inclui `demo-canvas-v3.mjs`) | — |
+| 8 montagens de exemplo (inclui `demo-canvas-v3.mjs`) | — |
 
 ---
 

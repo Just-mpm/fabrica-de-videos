@@ -20,7 +20,7 @@
          · climas dinâmicos de `acento` (`cyan` → `amber` → `lime` → `violet`)
          · `atmosfera: "poeira"` determinística em 3D + `props` animados
          · `sfxAuto: true` (whoosh de câmera + pulso de cometa automáticos)
-     - Mixagem LUFS automática via `trilha` (`/Trilhas Sonoras/`)
+     - Mixagem LUFS automática via `trilha` (`assets/audio/trilha-onde.mp3`)
      - Overlay `legenda` dinâmico sincronizado via `palavras`
 
    Build:
@@ -67,7 +67,7 @@ export default {
   ],
 
   trilha: {
-    src: "Pulso Leve/Pulso Leve - Versão 5.mp3",
+    src: "assets/audio/trilha-onde.mp3",
     alvoLufs: -26,
     fadeIn: 1.2,
     fadeOut: 2.0,

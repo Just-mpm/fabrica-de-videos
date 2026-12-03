@@ -17,8 +17,9 @@ import * as pecaEstudio from "../biblioteca/pecas/estudio.mjs";
 import * as pecaModelo from "../biblioteca/pecas/modelo.mjs";
 import * as pecaCaptura from "../biblioteca/pecas/captura.mjs";
 import * as pecaBarras from "../biblioteca/pecas/barras.mjs";
+import { parseArgs } from "./build.mjs";
 import { compilarFilme } from "./compilar.mjs";
-import { aplicarFlagsVerticais } from "./hf.mjs";
+import { aplicarFlagsVerticais, localizarBinarioHyperframes } from "./hf.mjs";
 import { normalizarAlvo, tentarMedirPecaEstatica } from "./medir-alvo.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -115,7 +116,25 @@ test("normalizarAlvo e medição estática de rabisco calculam caixa com padding
 });
 
 test("múltiplos overlays `legenda` compartilham a mesma faixa única `captions`", async () => {
-  const { default: film } = await import("../montagem/arquitetura-da-profundidade.mjs");
+  const film = {
+    titulo: "Teste legendas",
+    formato: "16:9",
+    cenas: [
+      {
+        bloco: "livre",
+        dur: 8,
+        valores: {
+          pecas: [{ tipo: "titulo", texto: "Legendas", x: 140, y: 180, at: 0.1 }],
+        },
+      },
+    ],
+    overlays: [
+      { nome: "legenda", em: 0.5, dur: 2.0, valores: { texto: "Primeira frase" } },
+      { nome: "legenda", em: 3.0, dur: 2.0, valores: { texto: "Segunda frase" } },
+      { nome: "legenda", em: 5.5, dur: 2.0, valores: { texto: "Terceira frase" } },
+    ],
+  };
+
   const out = await compilarFilme(film, {
     kitDir: KIT_DIR,
     executarFfmpeg: false,
@@ -133,8 +152,10 @@ test("múltiplos overlays `legenda` compartilham a mesma faixa única `captions`
   assert.equal(captionTracks.size, 1, "todas as legendas sequenciais devem compartilhar 1 única faixa captions");
 });
 
-test("compilação end-to-end de demo-canvas-v3.mjs sem erros", async () => {
+test("compilação end-to-end de demo-canvas-v3.mjs sem erros e com trilha autocontida", async () => {
   const { default: film } = await import("../montagem/demo-canvas-v3.mjs");
+  assert.equal(film.trilha.src, "assets/audio/trilha-onde.mp3");
+
   const out = await compilarFilme(film, {
     kitDir: KIT_DIR,
     executarFfmpeg: false,
@@ -145,6 +166,47 @@ test("compilação end-to-end de demo-canvas-v3.mjs sem erros", async () => {
   assert.equal(out.erros.length, 0, `erros inesperados: ${JSON.stringify(out.erros)}`);
   assert.ok(out.mapa.cenas.length === 2);
   assert.ok(out.mapa.cenas[1].meta?.estacoes?.length === 4);
+});
+
+test("build.mjs parseArgs suporta flags v2 (--strict, --forcar, --json, --render-source) e v3", () => {
+  const opts = parseArgs([
+    "montagem/demo-canvas-v3.mjs",
+    "--mapa",
+    "--strict",
+    "--forcar",
+    "--json",
+    "--render-source",
+    "../videos/ep/.render-source",
+    "--sem-dom",
+    "--sem-catalogo",
+  ]);
+  assert.equal(opts.montagem, "montagem/demo-canvas-v3.mjs");
+  assert.equal(opts.mapa, true);
+  assert.equal(opts.strict, true);
+  assert.equal(opts.forcar, true);
+  assert.equal(opts.json, true);
+  assert.equal(opts.renderSourceDir, "../videos/ep/.render-source");
+  assert.equal(opts.semDom, true);
+  assert.equal(opts.semCatalogo, true);
+});
+
+test("hf.mjs resolve binário/npx de forma multiplataforma (Windows e Unix)", () => {
+  const win = localizarBinarioHyperframes(KIT_DIR, "win32");
+  if (win.prefixArgs.length > 0) {
+    assert.equal(win.cmd, "npx.cmd");
+    assert.equal(win.shell, true);
+  } else {
+    assert.match(win.cmd, /hyperframes(\.cmd|\.exe)?$/i);
+  }
+
+  const unix = localizarBinarioHyperframes(KIT_DIR, "linux");
+  if (unix.prefixArgs.length > 0) {
+    assert.equal(unix.cmd, "npx");
+    assert.equal(unix.shell, false);
+  } else {
+    assert.match(unix.cmd, /hyperframes$/);
+    assert.equal(unix.shell, false);
+  }
 });
 
 test("hf.mjs injeta --safe-zone/--caption-zone apenas em check 9:16 (nunca em lint ou snapshot)", () => {

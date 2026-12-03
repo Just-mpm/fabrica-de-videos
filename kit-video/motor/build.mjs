@@ -7,14 +7,21 @@
      node motor/build.mjs <montagem.mjs> --staging
      node motor/build.mjs <montagem.mjs> --out <dir>
      node motor/build.mjs <montagem.mjs> --episodio <slug>
+     node motor/build.mjs <montagem.mjs> --render-source <dir>
+     node motor/build.mjs <montagem.mjs> --strict --json [--forcar]
 
-   - `--mapa`: dry-run completo (timeline, estações, âncoras,
+   - `--mapa` / `--dry-run`: dry-run completo (timeline, estações, âncoras,
      rabiscos medidos, plano de trilha e avisos) sem escrever disco.
    - `--episodio <slug>`: exporta pacote autocontido `.render-source/`
      direto em `../videos/<slug>/.render-source/` (com apenas os assets
      usados + `manifest.json`) sem poluir a pasta do kit.
-   - `--staging`: compila em `/tmp/kit-video-workspace/active/staging/<slug>/`
-     mantendo `canal/` 100% limpo.
+   - `--render-source <dir>`: exporta pacote autocontido com `manifest.json`
+     no diretório informado.
+   - `--staging`: compila em `<os.tmpdir()>/kit-video-workspace/active/staging/<slug>/`
+     mantendo `kit-video/` limpo.
+   - `--strict`: bloqueia o build quando houver avisos.
+   - `--forcar` / `--force`: força a escrita mesmo com erros ou avisos (depuração).
+   - `--json`: imprime o resumo do build em JSON estruturado.
    ============================================================ */
 
 import fs from "node:fs";
@@ -29,15 +36,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const KIT_DIR = path.resolve(__dirname, "..");
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opts = {
     montagem: null,
     mapa: false,
     staging: false,
     episodio: null,
+    renderSourceDir: null,
     out: null,
     semDom: false,
     semCatalogo: false,
+    strict: false,
+    forcar: false,
+    json: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -50,10 +61,20 @@ function parseArgs(argv) {
       opts.semDom = true;
     } else if (a === "--sem-catalogo") {
       opts.semCatalogo = true;
+    } else if (a === "--strict") {
+      opts.strict = true;
+    } else if (a === "--forcar" || a === "--force") {
+      opts.forcar = true;
+    } else if (a === "--json") {
+      opts.json = true;
     } else if (a === "--episodio" && argv[i + 1]) {
       opts.episodio = argv[++i];
     } else if (a.startsWith("--episodio=")) {
       opts.episodio = a.slice("--episodio=".length);
+    } else if (a === "--render-source" && argv[i + 1]) {
+      opts.renderSourceDir = argv[++i];
+    } else if (a.startsWith("--render-source=")) {
+      opts.renderSourceDir = a.slice("--render-source=".length);
     } else if (a === "--out" && argv[i + 1]) {
       opts.out = argv[++i];
     } else if (a.startsWith("--out=")) {
@@ -253,7 +274,9 @@ function imprimirMapa(compilado) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.montagem) {
-    console.error("Uso: node motor/build.mjs <montagem.mjs> [--mapa] [--staging] [--out <dir>] [--episodio <slug>]");
+    console.error(
+      "Uso: node motor/build.mjs <montagem.mjs> [--mapa] [--staging] [--out <dir>] [--episodio <slug>] [--render-source <dir>] [--strict] [--forcar] [--json]",
+    );
     process.exit(1);
   }
 
@@ -273,24 +296,45 @@ async function main() {
     escreverCatalogo: !opts.mapa && !opts.semCatalogo,
   });
 
-  if (opts.mapa) {
-    imprimirMapa(compilado);
-    process.exit(compilado.erros.length > 0 ? 1 : 0);
-  }
+  const bloqueado =
+    (compilado.erros.length > 0 || (opts.strict && compilado.avisos.length > 0)) && !opts.forcar;
 
-  if (compilado.erros.length > 0) {
-    imprimirMapa(compilado);
-    console.error(`Build interrompido com ${compilado.erros.length} erro(s).`);
-    process.exit(1);
+  if (opts.mapa) {
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: !bloqueado,
+            mapa: true,
+            slug: compilado.slug,
+            titulo: compilado.titulo,
+            formato: compilado.formato,
+            dimensoes: `${compilado.W}x${compilado.H}`,
+            duracao: compilado.durTotal,
+            composicoes: compilado.composicoes.size,
+            erros: compilado.erros,
+            avisos: compilado.avisos,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      imprimirMapa(compilado);
+    }
+    process.exit(bloqueado ? 1 : 0);
   }
 
   let outDir = KIT_DIR;
   let criarManifest = false;
-  let epSlug = opts.episodio || compilado.slug;
+  const epSlug = opts.episodio || compilado.slug;
 
-  if (opts.episodio) {
-    const canalRoot = path.resolve(KIT_DIR, "..");
-    outDir = path.join(canalRoot, "videos", opts.episodio, ".render-source");
+  if (opts.renderSourceDir) {
+    outDir = path.resolve(KIT_DIR, opts.renderSourceDir);
+    criarManifest = true;
+  } else if (opts.episodio) {
+    const repoRoot = path.resolve(KIT_DIR, "..");
+    outDir = path.join(repoRoot, "videos", opts.episodio, ".render-source");
     criarManifest = true;
   } else if (opts.staging) {
     outDir = path.join(os.tmpdir(), "kit-video-workspace", "active", "staging", compilado.slug || "video");
@@ -298,13 +342,48 @@ async function main() {
     outDir = path.resolve(KIT_DIR, opts.out);
   }
 
-  exportarPacoteAutocontido({
-    kitDir: KIT_DIR,
-    outDir,
-    compilado,
-    criarManifest,
-    slug: epSlug,
-  });
+  if (!bloqueado) {
+    exportarPacoteAutocontido({
+      kitDir: KIT_DIR,
+      outDir,
+      compilado,
+      criarManifest,
+      slug: epSlug,
+    });
+  }
+
+  if (opts.json) {
+    console.log(
+      JSON.stringify(
+        {
+          ok: !bloqueado,
+          slug: compilado.slug,
+          titulo: compilado.titulo,
+          formato: compilado.formato,
+          dimensoes: `${compilado.W}x${compilado.H}`,
+          duracao: compilado.durTotal,
+          composicoes: compilado.composicoes.size,
+          outDir: bloqueado ? null : outDir,
+          manifest: bloqueado ? false : criarManifest,
+          erros: compilado.erros,
+          avisos: compilado.avisos,
+        },
+        null,
+        2,
+      ),
+    );
+    process.exit(bloqueado ? 1 : 0);
+  }
+
+  if (bloqueado) {
+    imprimirMapa(compilado);
+    const motivo =
+      compilado.erros.length > 0
+        ? `${compilado.erros.length} erro(s)`
+        : `${compilado.avisos.length} aviso(s) com --strict`;
+    console.error(`Build interrompido com ${motivo} (use --forcar apenas para depuração).`);
+    process.exit(1);
+  }
 
   console.log(
     `[kit-video] OK: "${compilado.titulo}" (${compilado.formato} · ${compilado.durTotal}s · ${compilado.composicoes.size} composições) -> ${outDir}`,

@@ -1,7 +1,7 @@
 /* Demo do cartão final (`fim`) com os defaults do template: SEU CANAL e
    "seu slogan aqui". Serve para ver a peça sozinha, sem depender de um vídeo:
 
-     node build\build.mjs montagem\demo-fim.mjs
+     node motor/build.mjs montagem/demo-fim.mjs
      npx --yes hyperframes@0.9.46 snapshot --at 0.6,4,9.5 --no-end --keep
 
    Para um canal de verdade, passe `titulo`, `sub`, `inscrever`, `despedida` e

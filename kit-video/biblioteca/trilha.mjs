@@ -1,13 +1,14 @@
 /* ============================================================
    MIXAGEM DETERMINÍSTICA DE TRILHA SONORA (LUFS + FADES + DUCKING)
-   - Lê os níveis LUFS medidos no catálogo `/Trilhas Sonoras/comece-lendo-aqui.md`
-     (com fallback de medição real via FFmpeg `ebur128` para faixas customizadas)
+   - Aceita faixas locais em `assets/audio/` (ou catálogo opcional em
+     `Trilhas Sonoras/comece-lendo-aqui.md` quando presente no workspace),
+     com medição real via FFmpeg `ebur128` para qualquer arquivo
    - Normaliza ganho para o alvo sob narração (padrão -26 LUFS)
    - Aplica loop com crossfade suave quando o vídeo é maior que a faixa
    - Aplica ducking suave nas janelas de voz (`audio` da montagem)
    - Aplica fade-in e fade-out (obrigatório em faixas com saída seca)
-   - Cacheia o MP3 final em `work/cache-trilhas/<hash>.mp3` para copiar apenas
-     a faixa mixada (nunca o acervo inteiro) para `.render-source/`
+   - Cacheia o MP3 final em `<os.tmpdir()>/kit-video-workspace/cache-trilhas/`
+     para copiar apenas a faixa mixada para `.render-source/`
    ============================================================ */
 
 import fs from "node:fs";
