@@ -271,3 +271,14 @@ O `CATALOGO.md` passa a listá-la no próximo build. Não edite o catálogo à m
 - **Placeholders automáticos em arquivos `src`:** composições externas em `cenas-especiais/*.html` podem usar `{{ID}}`, `{{DUR}}`, `{{W}}`, `{{H}}` e ler parâmetros passados via `valores.dados` em `window.__sceneData`.
 - **Respeite a paleta do canal:** inclua `<link rel="stylesheet" href="assets/film.css" />` (ou mantenha `herdarEstilos: true` no modo inline) e use sempre os tokens (`--bg`, `--panel`, `--cyan`, `--lime`, `--ink`) para a cena artesanal parecer parte nativa do mesmo filme.
 
+---
+
+## 4. Peças Cinematográficas v5 com Script GSAP Próprio
+
+Peças avançadas podem retornar `{ html, css, script }`: o compilador (`biblioteca/pecas/index.mjs` + `motor/compilar.mjs`) coleta automaticamente `script` via `scriptsDePecas()` e injeta na timeline pausada `tl` da cena — mantendo 100% de determinismo seek-safe.
+
+- Use sempre `svgOrigin: 'X Y'` ao animar rotação/escala em elementos `<g>` ou `<circle>` dentro de `<svg>` com GSAP.
+- Evite `z-index: -1` em CSS global e nunca use `backdrop-filter` em contextos 3D nem `Math.random()`.
+- Prefira usar tokens de `assets/film.css` (`var(--cyan)`, `var(--panel-rgb)`, `var(--ink)`) para a peça herdar automaticamente os **8 mundos visuais** (`padrao`, `noir-luz`, `editorial`, `kinetic`, `financas`, `ciencia`, `quadro-branco`, `retro`).
+- Teste novas peças em 16:9 e 9:16 usando `layout: "palco"` ou `layout: "split"` (via `biblioteca/cenas/layouts-cinema.mjs`) e `node motor/hf.mjs check`.
+

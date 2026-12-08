@@ -128,7 +128,7 @@ export function montar({ id, dur, valores = {}, formato = "16:9", offsetEm = 0 }
   const margemBase = Number.isFinite(Number(valores.margemBase))
     ? Number(valores.margemBase)
     : vertical
-      ? 420
+      ? 480
       : 72;
   const corAtiva = valores.corAtiva || "var(--cyan)";
   const corTexto = valores.corTexto || "var(--ink)";

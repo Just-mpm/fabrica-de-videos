@@ -8,7 +8,7 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 
 | Bloco | Quando usar | Duração | Obrigatórios | Opcionais | Não faz |
 | --- | --- | --- | --- | --- | --- |
-| `livre` | a cena: peças soltas sobre o fundo escuro, na posição que o autor escolher | 2,4–15 s | pecas | moldura, layout, pilha | HTML solto, peça que não existe, peça de texto sem x/y |
+| `livre` | a cena: peças soltas ou organizadas em layouts automáticos (palco\|split\|mural\|trio\|pilha), com tema e câmera viva | 2,4–15 s | pecas | moldura, layout, pilha, tema, camera | HTML solto, peça que não existe, peça de texto sem x/y (exceto quando usa layout automático) |
 | `canvas` | palco 2.5D / Infinite Canvas v3: 6 layouts automáticos, câmera 3D com roll/sub-alvo/multi-alvo/arco/seguir/alinhar, tempo relativo, paralaxe interna por peça, molduras estilizadas, estação custom embutida, zonas, climas dinâmicos, atmosfera 3D e Auto-SFX | 5–180 s (cena mista ou vídeo inteiro em plano-sequência) | estacoes | preset, layout, camera, conectores, zonas, props, atmosfera, acento, tempoRelativo, autoFadePassadas, sfxAuto, fundo, perspectiva, drift, dof, focoDestaque, pulso, minimapa, motionBlur, moldura | estação sem id, alvo de câmera inexistente, texto para leitura sem pouso da câmera |
 | `custom` | composição sob medida em HTML/CSS/GSAP (ou Canvas/WebGL) acoplada à timeline oficial do filme | 2–180 s | — | src, html, css, script, transparent, herdarEstilos, dados | misturar src e html juntos; depender de requestAnimationFrame fora da timeline GSAP |
 
@@ -21,6 +21,13 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 | `circulo` | pulso de luz cresce do centro, cobre o corte e dissolve | 0.45–0.6 s |
 | `faixa` | faixa diagonal de luz atravessa a tela cobrindo o corte | 0.45–0.6 s |
 | `cortina` | persianas horizontais cobrem a tela em faixas e dissolvem | 0.5–0.7 s |
+| `chicote` | whip pan direcional veloz com rastro de motion blur e flash sutil no ponto de corte | 0.38–0.55 s |
+| `explosao-forma` | forma geométrica (círculo ou pílula) que explode preenchendo a tela e retrai revelando a nova cena | 0.5–0.75 s |
+| `fita-corte` | fita fluida dupla em arco que atravessa a tela costurando o corte entre cenas | 0.5–0.75 s |
+| `zoom-corte` | mergulho radial veloz com anéis de luz e flash central cobrindo o corte | 0.42–0.6 s |
+| `flash-luz` | queimado orgânico de película (light leak) quente ou frio que dissolve o corte | 0.55–0.85 s |
+| `rasgo` | duas folhas com borda rasgada fecham sobre o corte e se abrem revelando a próxima cena | 0.5–0.75 s |
+| `persiana` | lâminas cinematográficas paralelas estilo trailer que fecham e abrem revelando a próxima cena | 0.5–0.75 s |
 
 ## Overlays
 
@@ -33,6 +40,7 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 | `rabisco` | marca à mão sobre um ponto da cena (círculo, retângulo arredondado ou seta), desenhada por cima | 1,2–2 s |
 | `faisca` | as três risquinhas amarelas da marca: surpresa, ideia, 'uau' | 0,6–1,2 s |
 | `legenda` | legenda dinâmica sincronizada por palavra (karaokê, bloco ou minimal) para 16:9 e 9:16 | — |
+| `cinema-look` | camada de direção de fotografia: grão de película determinístico, vinheta, letterbox, light leak e pulsos de impacto | cena ou vídeo inteiro |
 
 ## Peças (o desenho)
 
@@ -91,3 +99,24 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 | `fusao` | folha de papel e painel de app lado a lado; o divisor desbota, a folha ganha botão e o painel ganha texto | esquerda {rotulo, titulo}, direita {rotulo, titulo}, t {divisor, apaga, botao, margem}, w, h, x, y, at, anim | mais de dois painéis; animar o que está dentro da folha antes do divisor desbotar |
 | `mascara` | cartão de resumo que se torna translúcido e revela o motor aceso por baixo | t {motor, sobe}, w, h, x, y, at, anim | trocar o cartão por outro; a graça é o mesmo objeto deixando de esconder |
 | `fim` | cartão final: avatar do canal, nome, slot 16:9 do próximo vídeo e botão de inscrever | titulo, sub, avatar, promessa, rec {rotulo, nota}, inscrever, janela, t {avatar, nome, sub, promessa, slot, play, botao, onda1, onda2, onda3, pulso1, pulso2}, x, y, at, anim | mais de um slot de recomendação; texto corrido; concorrer com a última frase da narração |
+| `feixe-luz` | feixe volumétrico colorido que varre a cena revelando texto apenas onde a luz toca, ou horizonte de luz crescente | texto, sub, modo (cone\|horizonte), cor1, cor2, tamanho, x, y, w, h, at, dur | não usar sobre fundo claro (brilha no tema noir-luz ou escuro) |
+| `aurora-liquida` | orbes de luz orgânica que orbitam, convergem no centro e revelam título/subtítulo com bloom aditivo | texto, sub, cores, tamanho, x, y, w, h, at, dur | usar sobre fundo branco (depende de blend screen em fundo escuro) |
+| `forma-viva` | coreografia contínua de morphing luminoso: pontos de luz → anel/losango conectado → pílula elástica com fios Bézier | etapa1, etapa2, etapa3, cor1, cor2, x, y, w, h, at, dur | não usar textos longos dentro da pílula (máx 3–4 palavras por etapa) |
+| `papel-rasgado` | faixa ou bloco com textura de papel envelhecido e bordas rasgadas orgânicas entrando sobre a cena | texto, sub, destaque, corDestaque, tamanho, rot, x, y, w, h, at, anim | textos de vários parágrafos; pensado para frases curtas de virada editorial |
+| `recorte-jornal` | folha de jornal editorial com manchete, destaque animado com marca-texto e nota recortada opcional | jornal, data, manchete, destaque, corMarca, nota, notaDestaque, x, y, w, at, marcaAt, notaAt | colunas de texto minúsculo para leitura real (as colunas laterais são textura editorial) |
+| `polaroid` | foto ou retrato em moldura física de papel com fita adesiva, legenda e sombra profunda | src, legenda, fita, rot, x, y, w, h, at, anim | não esticar fotos fora de proporção (usa object-fit: cover) |
+| `odometro` | contador mecânico de anos ou números onde cada dígito rola verticalmente na timeline | de, para, rotulo, estilo (papel\|escuro), tamanho, x, y, at, dur | não aceita texto longo (pensado para anos ou números de até 6 dígitos) |
+| `camada-profunda` | composição em 3 planos com paralaxe: fundo desfocado, texto atrás, sujeito recortado no meio e faixa na frente | fundo, sujeito, textoAtras, textoFrente, tagEsq, tagDir, brilho, at, dur | não usar sujeito sem fundo transparente quando textoAtras estiver preenchido |
+| `citacao-cinema` | citação ou frase de impacto cinematográfica com aspas sutis, filete de luz crescendo e autor | frase, autor, cor, tamanho, serif, x, y, w, h, at, dur | não usar textos longos de parágrafo inteiro (máx ~22 palavras para manter impacto) |
+| `comparador-cinema` | comparação cinematográfica em tela dividida com feixe divisório luminoso e destaque no vencedor | esq {tag, titulo, texto, valor}, dir {tag, titulo, texto, valor}, vencedor (esq\|dir\|nenhum), corEsq, corDir, x, y, w, h, at, dur | não usar mais de 2 colunas/lados (para 3+ itens use `lista-cinema`) |
+| `numero-impacto` | grande número estatístico animado com halo luminoso, prefixo/sufixo, rótulo e subtítulo | de, valor, prefixo, sufixo, rotulo, sub, cor, tamanho, x, y, w, h, at, dur | não usar para textos longos; pensado para 1 dado central de alto impacto |
+| `lista-cinema` | lista cinematográfica de 2 a 5 itens onde o item ativo ganha brilho e barra luminosa enquanto os anteriores recuam | titulo, itens [{titulo, sub, at}], cor, intervalo, x, y, w, at | não usar mais de 5 itens na mesma tela (quebre em duas cenas) |
+| `mapa-rota` | mapa cartográfico estilizado com rota curva animada entre dois pontos, pinos pulsantes e coordenadas | origem, destino, coordOrigem, coordDestino, distancia, cor, fundo, x, y, w, h, at, dur | não renderiza tiles externos de internet (100% offline e determinístico) |
+| `tela-device` | mockup 3D cinematográfico de celular ou janela com captura de tela, inclinação suave e reflexo de luz no vidro | modo (janela\|celular), titulo, src, legenda, rotY, cor, x, y, w, h, at, dur | não usar backdrop-filter (mantém compatibilidade 3D limpa no Chromium) |
+| `spotlight-foto` | destaca um detalhe específico de uma foto com holofote circular, zoom suave e rótulo editorial | src, focoX, focoY, raio, rotulo, sub, cor, x, y, w, h, at, dur | não usar sem imagem `src` |
+| `capitulo` | vinheta de abertura de capítulo com número gigante translúcido, feixe de luz e título | numero, rotulo, titulo, sub, cor, x, y, w, h, at, dur | não usar para parágrafos longos; pensado para 2–3,5s de transição entre atos |
+| `linha-historia` | linha do tempo cinematográfica com trilha luminosa desenhada ao vivo e marcos datados | titulo, marcos [{ano, titulo, destaque}], cor, x, y, w, h, at, dur | não usar mais de 5 marcos na mesma tela |
+| `notificacao-cinema` | notificação ou alerta tátil com ícone, remetente, hora e mensagem entrando com física elástica | app, hora, titulo, mensagem, cor, x, y, w, at, anim | não usar textos de vários parágrafos |
+| `medidor-cinema` | medidor semicircular cinematográfico com arco luminoso e agulha física animada de 0 a 100 | de, para, valorTexto, rotulo, sub, cor, x, y, w, at, dur | não aceita valores fora da escala 0–100 para o ângulo do arco |
+| `grafico-linha` | gráfico de linha cinematográfico com curva desenhada ao vivo, área luminosa e selo de variação | titulo, variacao, pontos [{rotulo, valor}], cor, x, y, w, at, dur | não usar menos de 2 pontos ou mais de 8 pontos |
+| `card-perfil` | ficha cinematográfica de pessoa, empresa ou conceito com retrato, nome, subtítulo e fatos-chave | nome, sub, src, fatos [], cor, x, y, w, at, dur | não usar mais de 4 fatos na mesma ficha |

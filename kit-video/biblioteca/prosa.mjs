@@ -88,6 +88,17 @@ const PROSA = new Set([
   "aviso",
   "dica",
   "rotuloA",
+  "etapa1",
+  "etapa2",
+  "etapa3",
+  "manchete",
+  "notaDestaque",
+  "textoAtras",
+  "textoFrente",
+  "tagEsq",
+  "tagDir",
+  "nome",
+  "fatos",
   "rotuloB",
 ]);
 

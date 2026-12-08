@@ -64,6 +64,27 @@ import * as barras from "./barras.mjs";
 import * as fusao from "./fusao.mjs";
 import * as mascara from "./mascara.mjs";
 import * as fim from "./fim.mjs";
+import * as feixeLuz from "./feixe-luz.mjs";
+import * as auroraLiquida from "./aurora-liquida.mjs";
+import * as formaViva from "./forma-viva.mjs";
+import * as papelRasgado from "./papel-rasgado.mjs";
+import * as recorteJornal from "./recorte-jornal.mjs";
+import * as polaroid from "./polaroid.mjs";
+import * as odometro from "./odometro.mjs";
+import * as camadaProfunda from "./camada-profunda.mjs";
+import * as citacaoCinema from "./citacao-cinema.mjs";
+import * as comparadorCinema from "./comparador-cinema.mjs";
+import * as numeroImpacto from "./numero-impacto.mjs";
+import * as listaCinema from "./lista-cinema.mjs";
+import * as mapaRota from "./mapa-rota.mjs";
+import * as telaDevice from "./tela-device.mjs";
+import * as spotlightFoto from "./spotlight-foto.mjs";
+import * as capitulo from "./capitulo.mjs";
+import * as linhaHistoria from "./linha-historia.mjs";
+import * as notificacaoCinema from "./notificacao-cinema.mjs";
+import * as medidorCinema from "./medidor-cinema.mjs";
+import * as graficoLinha from "./grafico-linha.mjs";
+import * as cardPerfil from "./card-perfil.mjs";
 import { caixaDeProsa } from "../prosa.mjs";
 import { posicionada } from "./base.mjs";
 
@@ -121,15 +142,43 @@ export const PECAS = {
   fusao,
   mascara,
   fim,
+  "feixe-luz": feixeLuz,
+  "aurora-liquida": auroraLiquida,
+  "forma-viva": formaViva,
+  "papel-rasgado": papelRasgado,
+  "recorte-jornal": recorteJornal,
+  polaroid,
+  odometro,
+  "camada-profunda": camadaProfunda,
+  "citacao-cinema": citacaoCinema,
+  "comparador-cinema": comparadorCinema,
+  "numero-impacto": numeroImpacto,
+  "lista-cinema": listaCinema,
+  "mapa-rota": mapaRota,
+  "tela-device": telaDevice,
+  "spotlight-foto": spotlightFoto,
+  capitulo,
+  "linha-historia": linhaHistoria,
+  "notificacao-cinema": notificacaoCinema,
+  "medidor-cinema": medidorCinema,
+  "grafico-linha": graficoLinha,
+  "card-perfil": cardPerfil,
 };
 
-/* CSS das peças, por cena: cada `montar` acrescenta aqui e o compilador
+/* CSS e scripts das peças, por cena: cada `montar` acrescenta aqui e o compilador
    esvazia ao terminar a cena. */
 let cssPendente = new Map();
+let scriptsPendentes = [];
 
 export function cssDePecas() {
   const saida = [...cssPendente.values()].join("\n");
   cssPendente = new Map();
+  return saida;
+}
+
+export function scriptsDePecas() {
+  const saida = scriptsPendentes.join("\n");
+  scriptsPendentes = [];
   return saida;
 }
 
@@ -161,6 +210,7 @@ export function montarPeca(tipo, props = {}) {
     throw new Error(`peça "${tipo}" não devolveu html`);
   }
   if (saida.css) cssPendente.set(tipo, saida.css);
+  if (saida.script) scriptsPendentes.push(saida.script);
 
   const zVal = Number(props.z);
   if (Number.isFinite(zVal) && zVal !== 0) {

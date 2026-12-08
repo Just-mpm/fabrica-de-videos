@@ -1174,7 +1174,9 @@ export function montar({ id, dur, valores = {}, formato = "16:9" }) {
     minimapa = false,
     motionBlur = true,
     moldura = false,
+    tema = null,
   } = valoresEfetivos;
+  const temaAttr = tema && tema !== "padrao" ? ` data-tema="${tema}"` : "";
 
   const erros = [];
   const avisos = [];
@@ -1709,7 +1711,7 @@ export function montar({ id, dur, valores = {}, formato = "16:9" }) {
     avisos,
     meta,
     body: `
-  <div id="root" class="hf-scene" data-composition-id="${id}" data-width="${W}" data-height="${H}">
+  <div id="root" class="hf-scene"${temaAttr} data-composition-id="${id}" data-width="${W}" data-height="${H}">
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
       <defs>
         <filter id="cv-streak-${id}" x="-20%" y="-20%" width="140%" height="140%">

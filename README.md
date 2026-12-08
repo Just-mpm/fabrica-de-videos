@@ -2,7 +2,7 @@
 
 Um estúdio completo para produzir vídeos narrados em HTML/CSS/JS com **HyperFrames**, mais os agentes de IA que escrevem o roteiro, os títulos, a descrição e montam os vídeos.
 
-Veio de um canal real e foi limpo para você usar como base. **O visual, o nome e o personagem são seus para definir** — o kit entrega a estrutura, as 53 peças de cena, as transições, os efeitos e o jeito de trabalhar.
+Veio de um canal real e foi limpo para você usar como base. **O visual, o nome e o personagem são seus para definir** — o kit entrega a estrutura, **74 peças de cena** (53 clássicas + 21 cinematográficas v4/v5), **12 transições**, **8 mundos visuais**, **4 layouts automáticos zero `x/y`**, os efeitos e o jeito de trabalhar.
 
 ---
 
@@ -10,10 +10,11 @@ Veio de um canal real e foi limpo para você usar como base. **O visual, o nome 
 
 | Pronto | Você coloca |
 | --- | --- |
-| 53 peças de cena, 5 transições, 6 overlays | poses do seu personagem |
-| Sistema visual (`film.css`) com paleta e fontes | sua logomarca |
-| 15 efeitos sonoros + 7 do acervo | sua narração e sua trilha |
-| 4 montagens de demonstração | capturas de tela dos seus vídeos |
+| 74 peças de cena, 12 transições, 8 overlays (`cinema-look`, `legenda`…) | poses do seu personagem |
+| Sistema visual (`film.css`) com 8 mundos visuais + `presetCinema()` | sua logomarca |
+| 4 layouts automáticos (`palco`, `split`, `mural`, `trio`) + `ferramentas/novo-video.mjs` | sua narração e sua trilha |
+| 15 efeitos sonoros + 7 do acervo + `sfxAuto: true` | capturas de tela dos seus vídeos |
+| Montagens de demonstração (16:9 e 9:16, incluindo `demo-v5-universal.mjs` zero `x/y`) | — |
 | Agentes: roteirista, títulos, descrição, diretor de vídeo e auditor visual | as informações do seu canal |
 
 > As 4 montagens de demonstração servem de molde: mostram a maioria das peças em uso (8 peças e o overlay `marca` não aparecem em nenhuma demo — o `kit-video/biblioteca/CATALOGO.md` descreve todas). O texto delas fala de inteligência artificial, o assunto do canal de onde o kit veio — o que se aproveita é a estrutura, então troque as falas pelas suas.

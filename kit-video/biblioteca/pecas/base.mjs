@@ -94,11 +94,23 @@ export function entrada(p = {}, defaults = {}) {
 
 export function caixa(p = {}) {
   const s = [];
-  if (p.left != null) s.push(`left:${px(p.left)}`);
-  else if (p.x != null) s.push(`left:${px(p.x)}`);
+  const querCentro = p.x === "centro" || p.left === "centro" || p.centralizar === true;
+  if (querCentro) {
+    const W = p.formato === "9:16" ? 1080 : 1920;
+    const wNum = Number(p.w);
+    if (Number.isFinite(wNum) && wNum > 0) {
+      s.push(`left:${Math.round((W - wNum) / 2)}px`);
+    } else {
+      s.push("left:0px", "right:0px", "margin-left:auto", "margin-right:auto");
+    }
+  } else if (p.left != null) {
+    s.push(`left:${px(p.left)}`);
+  } else if (p.x != null) {
+    s.push(`left:${px(p.x)}`);
+  }
   if (p.top != null) s.push(`top:${px(p.top)}`);
   else if (p.y != null) s.push(`top:${px(p.y)}`);
-  if (p.right != null) s.push(`right:${px(p.right)}`);
+  if (p.right != null && !querCentro) s.push(`right:${px(p.right)}`);
   if (p.bottom != null) s.push(`bottom:${px(p.bottom)}`);
   if (p.w != null) s.push(`width:${px(p.w)}`);
   if (p.h != null) s.push(`height:${px(p.h)}`);
@@ -106,7 +118,7 @@ export function caixa(p = {}) {
 }
 
 export function posicionada(p = {}) {
-  return ["x", "y", "left", "top", "right", "bottom"].some((k) => p[k] != null);
+  return p.centralizar === true || ["x", "y", "left", "top", "right", "bottom"].some((k) => p[k] != null);
 }
 
 /* embrulha a peça num div absoluto só quando há posição;

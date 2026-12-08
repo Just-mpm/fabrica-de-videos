@@ -169,6 +169,28 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
     shrinkOut: () => ({ from: { scale: 1, opacity: 1 }, to: { scale: 0.55, opacity: 0, duration: 0.42, ease: 'back.in(1.4)' }, semPreRender: true }),
     blurOut:   () => ({ from: { filter: 'blur(0px)', opacity: 1 }, to: { filter: 'blur(18px)', opacity: 0, duration: 0.52, ease: 'power2.in' }, semPreRender: true }),
     wipeOut:   () => ({ from: { clipPath: 'inset(0 0% 0 0)', opacity: 1 }, to: { clipPath: 'inset(0 0 0 100%)', opacity: 0, duration: 0.55, ease: 'power3.inOut' }, semPreRender: true }),
+
+    /* --- Novos verbos v4: física elástica & cinema --- */
+    elastico:   () => ({ from: { scaleX: 0.72, scaleY: 1.28, y: 42, opacity: 0 }, to: { scaleX: 1, scaleY: 1, y: 0, opacity: 1, duration: 0.82, ease: 'elastic.out(1, 0.52)' } }),
+    focoIn:     () => ({ from: { scale: 1.08, filter: 'blur(14px)', opacity: 0 }, to: { scale: 1, filter: 'blur(0px)', opacity: 1, duration: 0.88, ease: 'power3.out' } }),
+    fitaIn:     () => ({ from: { clipPath: 'inset(0 100% 0 0)', x: -24, opacity: 0.2 }, to: { clipPath: 'inset(0 0% 0 0)', x: 0, opacity: 1, duration: 0.7, ease: 'expo.inOut' } }),
+    respiracao: (el, o) => ({
+      from: { y: 0, scale: 1 },
+      to: {
+        y: Number.isFinite(num(o.to)) ? -Math.abs(num(o.to)) : -6,
+        scale: 1.012,
+        duration: 2.2,
+        repeat: 5,
+        yoyo: true,
+        ease: 'sine.inOut',
+      },
+      semPreRender: true,
+    }),
+    luzVarre:   () => ({
+      from: { filter: 'brightness(1)' },
+      to: { filter: 'brightness(1.34)', duration: 0.36, repeat: 1, yoyo: true, ease: 'sine.inOut' },
+      semPreRender: true,
+    }),
   };
 
   const targetsFor = (el, kind) => {
@@ -300,6 +322,35 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
           el.textContent = out;
         },
       }, at);
+      return;
+    }
+
+    if (kind === 'marcaTexto') {
+      const bg = el.querySelector('.marca-texto-bg') || el;
+      tl.fromTo(bg, { scaleX: 0 }, {
+        scaleX: 1,
+        duration: Number.isFinite(durAttr) ? durAttr : 0.55,
+        ease: easeAttr || 'power2.inOut',
+      }, at);
+      return;
+    }
+
+    if (kind === 'odometro') {
+      const strips = el.querySelectorAll('.odo-strip');
+      const total = Number.isFinite(durAttr) ? durAttr : 1.15;
+      if (!isSecondary) {
+        tl.set(el, { opacity: 0 }, 0);
+        tl.to(el, { opacity: 1, duration: 0.2 }, at);
+      }
+      strips.forEach((st, idx) => {
+        const yTo = num(st.dataset.offsetY) || 0;
+        const yFrom = num(st.dataset.startY) || 0;
+        tl.fromTo(st, { y: yFrom }, {
+          y: yTo,
+          duration: Math.max(0.45, total - idx * 0.08),
+          ease: easeAttr || 'expo.out',
+        }, at + idx * 0.07);
+      });
       return;
     }
 

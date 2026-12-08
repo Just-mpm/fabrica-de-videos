@@ -44,6 +44,7 @@ assets/audio/**/*
 # Trilha é acervo do canal: MP3 128 kbps é o que toca no vídeo; o WAV/FLAC
 # original fica no disco, como arquivo de trabalho.
 !assets/audio/**/trilha*.mp3
+assets/audio/trilha-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].mp3
 !assets/audio/.gitkeep
 
 # Poses e capturas são suas — o template não distribui arte de terceiros.

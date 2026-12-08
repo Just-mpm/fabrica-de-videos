@@ -20,9 +20,10 @@ biblioteca/
   cenas/livre.mjs     ← cena 2D ágil no quadro fixo (peças posicionadas)
   cenas/canvas.mjs    ← cena 2.5D / Infinite Canvas (estações, conectores SVG, câmera 3D)
   cenas/custom.mjs    ← escape hatch: composição HTML/CSS/GSAP sob medida
-  pecas/*.mjs         ← 53 peças: tudo o que aparece na tela (inclui `fim`, o cartão final)
-  transicoes/*.mjs    ← 5 transições (scan, tinta, circulo, faixa, cortina)
-  overlays/*.mjs      ← 7 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca, legenda)
+  pecas/*.mjs         ← 74 peças: 53 clássicas + 21 cinematográficas v4/v5 (inclui `fim`)
+  transicoes/*.mjs    ← 12 transições (5 clássicas + 7 cinema: chicote, explosao-forma, fita-corte, zoom-corte, flash-luz, rasgo, persiana)
+  overlays/*.mjs      ← 8 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca, legenda, cinema-look)
+  presets-cinema.mjs  ← presets de 1 linha para os 7 mundos cinematográficos (`presetCinema`)
   trilha.mjs          ← mixagem determinística de trilha sonora (LUFS, ducking, loop crossfade, fades)
   som.mjs             ← nível de cada efeito medido do arquivo (não chutado)
   personagem.mjs      ← fichário das poses do personagem
@@ -229,6 +230,44 @@ Para cenas artesanais que fogem do catálogo de peças (SVG procedural, Canvas 2
     script: "tl.fromTo('#meu-bloco', { opacity: 0 }, { opacity: 1, duration: 0.8 }, 0);",
 } }
 ```
+
+### 4. Motor Cinematográfico v5 (8 Mundos, Layouts Automáticos Zero `x/y` & 19 Peças Cinema)
+
+Use `presetCinema(mundo, formato)` de `biblioteca/presets-cinema.mjs` para configurar tema, `look` e `sfxAuto: true` em 1 linha:
+
+- **8 Mundos Visuais (`tema` no filme ou na cena — funciona em `livre` e `canvas`):**
+  `"padrao"`, `"noir-luz"`, `"editorial"`, `"kinetic"`, `"financas"`, `"ciencia"`, `"quadro-branco"`, `"retro"`.
+- **4 Layouts Automáticos em `livre` (Zero `x`/`y` — à prova de erro em 16:9 e 9:16):**
+  - `layout: "palco"` (1 protagonista centralizado)
+  - `layout: "split"` (Esquerda/Direita em 16:9 · Topo/Base em 9:16)
+  - `layout: "mural"` (grade 2×2 em 16:9 · cascata em 9:16)
+  - `layout: "trio"` (3 colunas em 16:9 · 3 faixas em 9:16)
+  - Peças sem `at` recebem escalonamento automático (`0.2, 0.55, 0.9...`).
+- **Ergonomia sem calculadora:**
+  - `x: "centro"` (ou `centralizar: true`) centraliza peças sem conflitar com `transform` do GSAP.
+  - `transicao: "chicote"` (ou objeto `{ nome, dur, valores }`) direto na cena alinha automaticamente o corte.
+  - `sfxAuto: true` no filme gera sound design automático para transições e peças táteis.
+- **21 Peças Cinematográficas (convivem com as 53 clássicas = 74 peças):**
+  - *Luz & Morphing:* `feixe-luz`, `aurora-liquida`, `forma-viva`.
+  - *Documentário Editorial:* `camada-profunda`, `papel-rasgado`, `recorte-jornal`, `polaroid`, `odometro`, `spotlight-foto`.
+  - *Narrativa, Dados, Finanças & Tech:* `capitulo`, `citacao-cinema`, `comparador-cinema`, `numero-impacto`, `lista-cinema`, `linha-historia`, `mapa-rota`, `tela-device`, `notificacao-cinema`, `medidor-cinema`, `grafico-linha`, `card-perfil`.
+- **Começar um vídeo novo em 1 comando:** `node ferramentas/novo-video.mjs <slug> --formato 16:9 --mundo documentario` (cria `../videos/<slug>/` e `montagem/<slug>.mjs` pronto no padrão zero `x/y`).
+- **12 Transições:** `scan`, `tinta`, `circulo`, `faixa`, `cortina`, `chicote`, `explosao-forma`, `fita-corte`, `zoom-corte`, `flash-luz`, `rasgo`, `persiana`.
+- **Receita Rápida (Zero `x/y`):**
+  ```js
+  import { presetCinema } from "../biblioteca/presets-cinema.mjs";
+  export default {
+    ...presetCinema("financas", "16:9"),
+    titulo: "Meu Vídeo", slug: "meu-video", formato: "16:9", fim: 0,
+    cenas: [
+      { bloco: "livre", dur: 3.5, valores: { layout: "palco", pecas: [{ tipo: "capitulo", numero: "01", titulo: "A VIRADA" }] } },
+      { bloco: "livre", dur: 5.0, transicao: "zoom-corte", valores: { layout: "split", pecas: [
+        { tipo: "notificacao-cinema", app: "MERCADO", titulo: "Alta de 18%", mensagem: "Em 24 horas." },
+        { tipo: "medidor-cinema", de: 20, para: 88, rotulo: "TENSÃO" },
+      ] } },
+    ],
+  };
+  ```
 
 Regras gerais de montagem:
 

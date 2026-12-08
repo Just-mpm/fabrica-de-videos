@@ -29,6 +29,13 @@ import * as trTinta from "../biblioteca/transicoes/tinta.mjs";
 import * as trCirculo from "../biblioteca/transicoes/circulo.mjs";
 import * as trFaixa from "../biblioteca/transicoes/faixa.mjs";
 import * as trCortina from "../biblioteca/transicoes/cortina.mjs";
+import * as trChicote from "../biblioteca/transicoes/chicote.mjs";
+import * as trExplosaoForma from "../biblioteca/transicoes/explosao-forma.mjs";
+import * as trFitaCorte from "../biblioteca/transicoes/fita-corte.mjs";
+import * as trZoomCorte from "../biblioteca/transicoes/zoom-corte.mjs";
+import * as trFlashLuz from "../biblioteca/transicoes/flash-luz.mjs";
+import * as trRasgo from "../biblioteca/transicoes/rasgo.mjs";
+import * as trPersiana from "../biblioteca/transicoes/persiana.mjs";
 
 import * as ovBarraProgresso from "../biblioteca/overlays/barra-progresso.mjs";
 import * as ovCanto from "../biblioteca/overlays/canto.mjs";
@@ -37,11 +44,13 @@ import * as ovCarimbo from "../biblioteca/overlays/carimbo.mjs";
 import * as ovRabisco from "../biblioteca/overlays/rabisco.mjs";
 import * as ovFaisca from "../biblioteca/overlays/faisca.mjs";
 import * as ovLegenda from "../biblioteca/overlays/legenda.mjs";
+import * as ovCinemaLook from "../biblioteca/overlays/cinema-look.mjs";
 
-import { PECAS, cssDePecas } from "../biblioteca/pecas/index.mjs";
+import { PECAS, cssDePecas, scriptsDePecas } from "../biblioteca/pecas/index.mjs";
 import { MIN_JANELA } from "../biblioteca/pecas/fim.mjs";
 import { caixasDaCena } from "../biblioteca/medidas.mjs";
 import { prepararTrilhaMixada, medirDuracaoFaixa } from "../biblioteca/trilha.mjs";
+import { efeito } from "../biblioteca/som.mjs";
 
 import { envolverComposicao, gerarIndexHtml } from "./motor.mjs";
 import { normalizarAlvo, tentarMedirPecaEstatica, medirAlvoNoDom } from "./medir-alvo.mjs";
@@ -58,6 +67,13 @@ export const TRANSICOES = {
   circulo: trCirculo,
   faixa: trFaixa,
   cortina: trCortina,
+  chicote: trChicote,
+  "explosao-forma": trExplosaoForma,
+  "fita-corte": trFitaCorte,
+  "zoom-corte": trZoomCorte,
+  "flash-luz": trFlashLuz,
+  rasgo: trRasgo,
+  persiana: trPersiana,
 };
 
 export const OVERLAYS = {
@@ -68,6 +84,7 @@ export const OVERLAYS = {
   rabisco: ovRabisco,
   faisca: ovFaisca,
   legenda: ovLegenda,
+  "cinema-look": ovCinemaLook,
 };
 
 const CHAVES_TEMPO_CENA = new Set(["at", "at2", "marcaAt"]);
@@ -439,18 +456,25 @@ export async function compilarFilme(
         );
       }
 
-      // Zera acumuladores de CSS e caixas de medição antes de montar a cena
+      // Zera acumuladores de CSS, scripts e caixas de medição antes de montar a cena
       cssDePecas();
+      scriptsDePecas();
       caixasDaCena();
+
+      const valoresCena = { ...(cena.valores || {}) };
+      if (!valoresCena.tema && (cena.tema || film.tema)) {
+        valoresCena.tema = cena.tema || film.tema;
+      }
 
       const res = mod.montar({
         id: cena.id,
         dur: cena.dur,
-        valores: cena.valores || {},
+        valores: valoresCena,
         formato,
       });
 
       const cssPecas = cssDePecas();
+      const scriptsPecas = scriptsDePecas();
       const caixas = caixasDaCena();
       if (cena.bloco === "livre" && caixas.length > 1) {
         verificarSobreposicaoCaixas(caixas, cena.id, avisos);
@@ -472,6 +496,7 @@ export async function compilarFilme(
       }
 
       const cssCombinado = [cssPecas, res.css || ""].filter(Boolean).join("\n");
+      const scriptCombinado = [scriptsPecas, res.script || ""].filter(Boolean).join("\n");
       const htmlComp = envolverComposicao({
         id: cena.id,
         dur: cena.dur,
@@ -479,7 +504,7 @@ export async function compilarFilme(
         H,
         body: res.body || "",
         css: cssCombinado,
-        script: res.script || "",
+        script: scriptCombinado,
         transparent: Boolean(res.transparent),
         herdarEstilos: res.herdarEstilos !== false,
         rawTemplate: res.rawTemplate || null,
@@ -496,10 +521,25 @@ export async function compilarFilme(
       });
     }
 
-    // 4. Montar transições
+    // 4. Montar transições (explícitas em `film.transicoes` + atalho `cena.transicao` auto-alinhado no corte)
+    const transicoesEntrada = [...(film.transicoes || [])];
+    for (const cena of cenasPrep) {
+      if (!cena.transicao || cena.start <= 0) continue;
+      const trCfg = typeof cena.transicao === "string" ? { nome: cena.transicao } : cena.transicao;
+      if (!trCfg?.nome) continue;
+      const durTr = Math.max(0.1, Number(trCfg.dur) || (trCfg.nome === "chicote" ? 0.46 : 0.6));
+      const emAuto = Math.max(0, +(cena.start - durTr * 0.48).toFixed(3));
+      transicoesEntrada.push({
+        nome: trCfg.nome,
+        em: trCfg.em ?? emAuto,
+        dur: durTr,
+        valores: trCfg.valores || {},
+      });
+    }
+
     const transicoesPrep = [];
-    for (let i = 0; i < (film.transicoes || []).length; i += 1) {
-      const tr = film.transicoes[i];
+    for (let i = 0; i < transicoesEntrada.length; i += 1) {
+      const tr = transicoesEntrada[i];
       const mod = TRANSICOES[tr.nome];
       if (!mod) {
         throw new Error(
@@ -536,12 +576,17 @@ export async function compilarFilme(
       transicoesPrep.push({ id, nome: tr.nome, em: +em.toFixed(3), dur: +dur.toFixed(3) });
     }
 
-    // 5. Preparar lista de overlays (+ watermark opcional)
+    // 5. Preparar lista de overlays (+ watermark opcional + cinema-look global via `film.look`)
     const overlaysBrutos = [...(film.overlays || [])];
     const jaTemMarca = overlaysBrutos.some((o) => o && o.nome === "marca");
     if (film.watermark && !jaTemMarca) {
       const wmValores = typeof film.watermark === "object" ? film.watermark : {};
       overlaysBrutos.unshift({ nome: "marca", em: 0, dur: durTotal, valores: wmValores });
+    }
+    const jaTemLook = overlaysBrutos.some((o) => o && o.nome === "cinema-look");
+    if (film.look && !jaTemLook) {
+      const lookValores = typeof film.look === "object" ? film.look : {};
+      overlaysBrutos.push({ nome: "cinema-look", em: 0, dur: durTotal, valores: lookValores });
     }
 
     const overlaysPrep = [];
@@ -719,8 +764,45 @@ export async function compilarFilme(
       }
     }
 
-    // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras`), deduplicados e com duração real
-    const sfxBrutos = [...(film.sfx || []), ...sfxExtrasColetados];
+    // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras` + `film.sfxAuto`), deduplicados e com duração real
+    const sfxAutoGerados = [];
+    if (film.sfxAuto) {
+      for (const tr of transicoesPrep) {
+        if (tr.nome === "chicote") {
+          sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), { alvo: -16 }));
+        } else if (tr.nome === "explosao-forma") {
+          sfxAutoGerados.push(efeito("assets/sfx/pop.wav", +(tr.em + tr.dur * 0.42).toFixed(3), { alvo: -15 }));
+        } else if (tr.nome === "fita-corte" || tr.nome === "rasgo") {
+          sfxAutoGerados.push(efeito("assets/sfx/papel.wav", +(tr.em + 0.08).toFixed(3), { alvo: -16 }));
+        } else if (tr.nome === "zoom-corte" || tr.nome === "persiana") {
+          sfxAutoGerados.push(efeito("assets/sfx/thud.wav", +(tr.em + tr.dur * 0.42).toFixed(3), { alvo: -15 }));
+        } else if (tr.nome === "flash-luz") {
+          sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.08).toFixed(3), { alvo: -17 }));
+        } else {
+          sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), { alvo: -18 }));
+        }
+      }
+      for (const cena of cenasPrep) {
+        if (cena.bloco !== "livre" || !Array.isArray(cena.valores?.pecas)) continue;
+        for (const p of cena.valores.pecas) {
+          if (!p?.tipo) continue;
+          const tPeca = cena.start + (Number.isFinite(Number(p.at)) ? Number(p.at) : 0.25);
+          if (p.tipo === "odometro") {
+            sfxAutoGerados.push(efeito("assets/sfx/contagem.wav", +tPeca.toFixed(3), { alvo: -16 }));
+          } else if (p.tipo === "papel-rasgado") {
+            sfxAutoGerados.push(efeito("assets/sfx/papel.wav", +tPeca.toFixed(3), { alvo: -16 }));
+          } else if (p.tipo === "recorte-jornal") {
+            sfxAutoGerados.push(efeito("assets/sfx/papel.wav", +tPeca.toFixed(3), { alvo: -16 }));
+            const tMarca = cena.start + (Number.isFinite(Number(p.marcaAt)) ? Number(p.marcaAt) : 0.9);
+            sfxAutoGerados.push(efeito("assets/sfx/caneta.wav", +tMarca.toFixed(3), { alvo: -16 }));
+          } else if (p.tipo === "polaroid") {
+            sfxAutoGerados.push(efeito("assets/sfx/clique.wav", +tPeca.toFixed(3), { alvo: -17 }));
+          }
+        }
+      }
+    }
+
+    const sfxBrutos = [...(film.sfx || []), ...sfxExtrasColetados, ...sfxAutoGerados];
     const sfxVistos = new Set();
     const sfxPrep = [];
 
