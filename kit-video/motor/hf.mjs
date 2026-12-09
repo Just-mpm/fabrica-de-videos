@@ -2,7 +2,7 @@
 /* ============================================================
    WRAPPER HYPERFRAMES — KIT-VIDEO v3 (`motor/hf.mjs`)
    - Localiza automaticamente `node_modules/.bin/hyperframes` no workspace
-     (suporte Windows `.cmd`/`.exe` e Unix; fallback `npx hyperframes@0.9.104`).
+     (suporte Windows `.cmd`/`.exe` e Unix; fallback `npx hyperframes@latest`).
    - Limpa `.hf-tmp` e `.hyperframes` ao finalizar quando executa em `kit-video/`
      (exceto `snapshot --keep` fora de staging) e suporta `--staging` opt-in
      em diretório temporário do sistema (`os.tmpdir()`).
@@ -44,7 +44,7 @@ export function localizarBinarioHyperframes(inicio = KIT_DIR, platform = process
   }
   return {
     cmd: platform === "win32" ? "npx.cmd" : "npx",
-    prefixArgs: ["--yes", "hyperframes@0.9.104"],
+    prefixArgs: ["--yes", process.env.HF_VERSION ? `hyperframes@${process.env.HF_VERSION}` : "hyperframes@latest"],
     shell: platform === "win32",
   };
 }

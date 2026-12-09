@@ -48,7 +48,7 @@ videos/                 ← uma pasta por vídeo entregue (roteiro, thumbnails, 
 
 > Os comandos deste README estão em **PowerShell (Windows)**. Em macOS ou Linux, troque `\` por `/` nos caminhos, use os equivalentes (`mv` no lugar de `Move-Item`) e o PowerShell 7 (`pwsh`) no lugar de `powershell`.
 
-> Versão fixa do HyperFrames: **0.9.46**. Não troque — versões acima quebram o build.
+> HyperFrames CLI: usa o binário local do projeto ou `npx --yes hyperframes@latest` (pode fixar com `HF_VERSION` se precisar).
 
 ---
 

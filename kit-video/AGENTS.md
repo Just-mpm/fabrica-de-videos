@@ -1,5 +1,7 @@
 # Kit-Video (template)
 
+> **Regra de ouro — o kit é ponto de partida, nunca limite:** use as peças, poses e cenas prontas para ganhar velocidade e manter a identidade do canal, mas **nunca se restrinja ao catálogo**. Sempre que a história pedir algo melhor ou mais expressivo, crie livremente novas imagens, cenários, personagens, poses, peças (`biblioteca/pecas/`) ou cenas sob medida (`custom` + GSAP). O que existe se compõe; o que eleva o vídeo se cria.
+
 Leia isto antes de mexer em qualquer cena, peça ou montagem.
 O catálogo gerado (`biblioteca/CATALOGO.md`) é a versão que o build mantém atualizada; este arquivo é o mapa e as regras.
 
@@ -53,7 +55,7 @@ node motor/hf.mjs snapshot --at 5.5,19 --no-end --keep
 node motor/hf.mjs render --quality delivery -o renders/<slug>.mp4
 ```
 
-O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponível (Windows, macOS e Linux), limpa `.hf-tmp`/`.hyperframes` ao finalizar em `kit-video/` (com `--staging` opt-in em diretório temporário) e cai para `npx --yes hyperframes@0.9.104` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
+O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponível (Windows, macOS e Linux), limpa `.hf-tmp`/`.hyperframes` ao finalizar em `kit-video/` (com `--staging` opt-in em diretório temporário) e cai para `npx --yes hyperframes@latest` fora dele. Em cenas `livre` ou estações `canvas`, `layout: "pilha"` empilha peças verticalmente sem cálculo manual de `y`, e `ajustar: true` em `titulo` ajusta o tamanho da fonte à largura útil.
 
 ### Como ler o `check`
 
@@ -330,3 +332,11 @@ espaça os ecos do botão até o fim em vez de amontoá-los no começo.
 Toda peça passa por `caixaDeProsa` (`biblioteca/prosa.mjs`) antes de desenhar:
 a primeira letra da frase sobe sozinha. Não capitalize à mão e não meça texto
 antes da regra — o detalhe e as isenções estão em `COMO-CRIAR.md` § 0d.
+
+
+---
+
+## Direção Cinema-First (na raiz) & Papel do Personagem
+
+- **Toda cena já nasce cinematográfica por padrão:** o motor ativa automaticamente `cinema-look` (grão + vinheta), câmera viva alternada por cena, iluminação ambiente (`.lv-ambiente`) em cenas sem fundo próprio, transições suaves nos cortes e `sfxAuto` (quando os WAVs existem). Não é preciso lembrar de ligar flags manuais — para desligar em algum caso pontual, passe `producao: "cru"` no filme ou `camera: false` / `cinemaLook: false` / `transicaoAuto: false`.
+- **Personagem é complemento, nunca limite:** a peça `figura` (mascote/personagem) deve entrar **apenas quando a expressão ou reação dele soma à narrativa** — nunca por hábito em 100% das cenas. Priorize composições cinematográficas cheias (auto-layouts `palco`, `split`, `mural`, `trio`, imagens em tela cheia, gráficos animados, tipografia cinética, `spotlight-foto`, `mapa-rota`, `canvas` 2.5D).

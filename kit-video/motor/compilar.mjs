@@ -471,6 +471,8 @@ export async function compilarFilme(
         dur: cena.dur,
         valores: valoresCena,
         formato,
+        indiceCena: cenasMapa.length,
+        modoCinema: film.producao !== "cru",
       });
 
       const cssPecas = cssDePecas();
@@ -521,20 +523,68 @@ export async function compilarFilme(
       });
     }
 
-    // 4. Montar transições (explícitas em `film.transicoes` + atalho `cena.transicao` auto-alinhado no corte)
+    // 4. Montar transições (explícitas em `film.transicoes` + `cena.transicao` + rotação automática no modo Cinema-First)
+    const modoCinema = film.producao !== "cru";
     const transicoesEntrada = [...(film.transicoes || [])];
-    for (const cena of cenasPrep) {
-      if (!cena.transicao || cena.start <= 0) continue;
-      const trCfg = typeof cena.transicao === "string" ? { nome: cena.transicao } : cena.transicao;
-      if (!trCfg?.nome) continue;
-      const durTr = Math.max(0.1, Number(trCfg.dur) || (trCfg.nome === "chicote" ? 0.46 : 0.6));
-      const emAuto = Math.max(0, +(cena.start - durTr * 0.48).toFixed(3));
-      transicoesEntrada.push({
-        nome: trCfg.nome,
-        em: trCfg.em ?? emAuto,
-        dur: durTr,
-        valores: trCfg.valores || {},
-      });
+    const cortesComTransicao = new Set();
+    for (const tr of transicoesEntrada) {
+      if (typeof tr.em === "number") cortesComTransicao.add(Math.round(tr.em));
+    }
+    const ROTACAO_TRANS = ["flash-luz", "chicote", "fita-corte", "rasgo", "zoom-corte"].filter((n) => TRANSICOES[n]);
+    let idxTransAuto = 0;
+
+    for (let ci = 0; ci < cenasPrep.length; ci += 1) {
+      const cena = cenasPrep[ci];
+      if (cena.start <= 0 || cena.transicao === false) continue;
+      if (cena.transicao) {
+        const trCfg = typeof cena.transicao === "string" ? { nome: cena.transicao } : cena.transicao;
+        if (!trCfg?.nome) continue;
+        const durTr = Math.max(0.1, Number(trCfg.dur) || (trCfg.nome === "chicote" ? 0.46 : 0.6));
+        const emAuto = Math.max(0, +(cena.start - durTr * 0.48).toFixed(3));
+        transicoesEntrada.push({
+          nome: trCfg.nome,
+          em: trCfg.em ?? emAuto,
+          dur: durTr,
+          valores: trCfg.valores || {},
+        });
+        cortesComTransicao.add(Math.round(cena.start));
+      } else if (modoCinema && film.transicaoAuto !== false && ROTACAO_TRANS.length > 0) {
+        const corte = Math.round(cena.start);
+        const jaCoberto = transicoesEntrada.some(
+          (t) => typeof t.em === "number" && Math.abs(t.em + (Number(t.dur) || 0.5) * 0.5 - cena.start) < 0.85,
+        );
+        if (!jaCoberto && !cortesComTransicao.has(corte)) {
+          const nomeAuto = ROTACAO_TRANS[idxTransAuto % ROTACAO_TRANS.length];
+          idxTransAuto += 1;
+          const durTr = nomeAuto === "chicote" ? 0.44 : 0.48;
+          transicoesEntrada.push({
+            nome: nomeAuto,
+            em: Math.max(0, +(cena.start - durTr * 0.5).toFixed(3)),
+            dur: durTr,
+            valores: {},
+          });
+        }
+      }
+    }
+
+    // Guardrail suave de ritmo: avisa se 3+ cenas seguidas repetirem o mesmo layout
+    let layoutAnt = null;
+    let streakLayout = 0;
+    for (const c of cenasPrep) {
+      const lay = c.valores?.layout || null;
+      if (lay && lay === layoutAnt) {
+        streakLayout += 1;
+        if (streakLayout === 3) {
+          avisos.push({
+            codigo: "RITMO_MONOTONO",
+            onde: c.id,
+            mensagem: `3 cenas seguidas usando layout "${lay}" — varie entre palco, split, mural, trio ou canvas para manter ritmo visual`,
+          });
+        }
+      } else {
+        layoutAnt = lay;
+        streakLayout = lay ? 1 : 0;
+      }
     }
 
     const transicoesPrep = [];
@@ -584,8 +634,10 @@ export async function compilarFilme(
       overlaysBrutos.unshift({ nome: "marca", em: 0, dur: durTotal, valores: wmValores });
     }
     const jaTemLook = overlaysBrutos.some((o) => o && o.nome === "cinema-look");
-    if (film.look && !jaTemLook) {
-      const lookValores = typeof film.look === "object" ? film.look : {};
+    const lookCfg = film.cinemaLook ?? film.look;
+    const usarLookAuto = modoCinema && lookCfg !== false;
+    if ((lookCfg || usarLookAuto) && !jaTemLook) {
+      const lookValores = typeof lookCfg === "object" && lookCfg !== null ? lookCfg : { vinheta: 0.32, grao: 0.045 };
       overlaysBrutos.push({ nome: "cinema-look", em: 0, dur: durTotal, valores: lookValores });
     }
 
@@ -764,9 +816,9 @@ export async function compilarFilme(
       }
     }
 
-    // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras` + `film.sfxAuto`), deduplicados e com duração real
+    // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras` + `sfxAuto` ligado por padrão no modo Cinema-First)
     const sfxAutoGerados = [];
-    if (film.sfxAuto) {
+    if (modoCinema && film.sfxAuto !== false) {
       for (const tr of transicoesPrep) {
         if (tr.nome === "chicote") {
           sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), { alvo: -16 }));
@@ -802,7 +854,8 @@ export async function compilarFilme(
       }
     }
 
-    const sfxBrutos = [...(film.sfx || []), ...sfxExtrasColetados, ...sfxAutoGerados];
+    const sfxAutoValidos = sfxAutoGerados.filter((s) => s?.src && fs.existsSync(path.resolve(kitDir, s.src)));
+    const sfxBrutos = [...(film.sfx || []), ...sfxExtrasColetados, ...sfxAutoValidos];
     const sfxVistos = new Set();
     const sfxPrep = [];
 

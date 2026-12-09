@@ -33,7 +33,18 @@ function temPosicaoExplicita(p) {
   return ["x", "y", "left", "top", "right", "bottom"].some((k) => p[k] != null);
 }
 
-export function montar({ id, dur = 6, valores, formato = "16:9" }) {
+const PECAS_FUNDO_PROPRIO = new Set(["fundo", "camada-profunda", "feixe-luz", "aurora-liquida", "palco-conto", "vinheta-conto", "fim"]);
+
+const PRESETS_CAMERA = {
+  aproximar: { zoomDe: 1.0, zoomPara: 1.038, respiracao: 0.16 },
+  afastar:   { zoomDe: 1.04, zoomPara: 1.0, respiracao: 0.14 },
+  "pan-dir": { zoomDe: 1.032, zoomPara: 1.032, panXDe: -12, panX: 12, respiracao: 0.12 },
+  "pan-esq": { zoomDe: 1.032, zoomPara: 1.032, panXDe: 12, panX: -12, respiracao: 0.12 },
+  flutuar:   { zoomDe: 1.015, zoomPara: 1.03, respiracao: 0.28 },
+};
+const ROTACAO_CAMERA = ["aproximar", "flutuar", "pan-dir", "afastar", "pan-esq"];
+
+export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0, modoCinema = true }) {
   const {
     pecas = [],
     moldura = false,
@@ -41,6 +52,7 @@ export function montar({ id, dur = 6, valores, formato = "16:9" }) {
     pilha = null,
     tema = null,
     camera = null,
+    ambiente = null,
   } = valores;
   const margem = MARGEM[formato] ?? 140;
   const q = QUADRO[formato] ?? QUADRO["16:9"];
@@ -52,17 +64,33 @@ export function montar({ id, dur = 6, valores, formato = "16:9" }) {
     throw new Error(`livre "${id}": peças vazia — informe ao menos uma peça`);
   }
 
+  const temFim = pecas.some((p) => p && p.tipo === "fim");
+  const temFundoProprio = pecas.some((p) => p && PECAS_FUNDO_PROPRIO.has(p.tipo));
+  const usarAmbiente = modoCinema && ambiente !== false && !temFundoProprio;
+  const htmlAmbiente = usarAmbiente ? '<div class="lv-ambiente" data-layout-ignore></div>' : "";
+
+  let camCfg = null;
+  if (camera === false || temFim) {
+    camCfg = null;
+  } else if (typeof camera === "string") {
+    camCfg = PRESETS_CAMERA[camera] ?? PRESETS_CAMERA.aproximar;
+  } else if (camera && typeof camera === "object") {
+    camCfg = camera;
+  } else if (modoCinema && camera == null) {
+    camCfg = PRESETS_CAMERA[ROTACAO_CAMERA[indiceCena % ROTACAO_CAMERA.length]];
+  }
+
   let camScript = "";
-  const usarCam = Boolean(camera && typeof camera === "object");
+  const usarCam = Boolean(camCfg);
   if (usarCam) {
-    const z0 = Number.isFinite(Number(camera.zoomDe)) ? Number(camera.zoomDe) : 1;
-    const z1 = Number.isFinite(Number(camera.zoomPara)) ? Number(camera.zoomPara) : 1.05;
-    const px0 = Number.isFinite(Number(camera.panXDe)) ? Number(camera.panXDe) : 0;
-    const px1 = Number.isFinite(Number(camera.panX)) ? Number(camera.panX) : 0;
-    const py0 = Number.isFinite(Number(camera.panYDe)) ? Number(camera.panYDe) : 0;
-    const py1 = Number.isFinite(Number(camera.panY)) ? Number(camera.panY) : 0;
-    const resp = Number.isFinite(Number(camera.respiracao)) ? Number(camera.respiracao) : 0;
-    const ease = camera.ease || "sine.inOut";
+    const z0 = Number.isFinite(Number(camCfg.zoomDe)) ? Number(camCfg.zoomDe) : 1;
+    const z1 = Number.isFinite(Number(camCfg.zoomPara)) ? Number(camCfg.zoomPara) : 1.04;
+    const px0 = Number.isFinite(Number(camCfg.panXDe)) ? Number(camCfg.panXDe) : 0;
+    const px1 = Number.isFinite(Number(camCfg.panX)) ? Number(camCfg.panX) : 0;
+    const py0 = Number.isFinite(Number(camCfg.panYDe)) ? Number(camCfg.panYDe) : 0;
+    const py1 = Number.isFinite(Number(camCfg.panY)) ? Number(camCfg.panY) : 0;
+    const resp = Number.isFinite(Number(camCfg.respiracao)) ? Number(camCfg.respiracao) : 0;
+    const ease = camCfg.ease || "sine.inOut";
     camScript = `
       const camEl = S.querySelector('.lv-cam');
       if (camEl) {
@@ -87,7 +115,7 @@ export function montar({ id, dur = 6, valores, formato = "16:9" }) {
   }
 
   const embrulharConteudo = (inner) =>
-    usarCam ? `<div class="lv-cam" style="position:absolute;inset:0;transform-origin:50% 50%">${inner}</div>` : inner;
+    usarCam ? `<div class="lv-cam" style="position:absolute;inset:0;transform-origin:50% 50%">${htmlAmbiente}${inner}</div>` : `${htmlAmbiente}${inner}`;
 
   const usarPilha = layout === "pilha" || pilha === true || (pilha && typeof pilha === "object");
 

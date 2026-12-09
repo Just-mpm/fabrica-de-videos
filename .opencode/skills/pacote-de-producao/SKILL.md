@@ -81,5 +81,6 @@ Regras da junção:
 ## Regras
 
 - Não gere conteúdo próprio: título, thumbnail, descrição e tags vêm dos agentes.
+- Subagentes entregam apenas conceitos em texto (`titulos.md`); a geração de imagem da thumbnail é sempre responsabilidade do agente principal.
 - Não edite os arquivos que os agentes entregaram.
 - No fim, informe os três arquivos criados e o caminho da pasta.

@@ -97,3 +97,9 @@ Antes de considerar o vídeo finalizado, envie o resultado ao subagente `auditor
 - **O auditor deve auditar usando snapshots** e o vídeo final só deve ser renderizado após ele aprovar.
 - **Não existe limite de rodadas** do loop corretivo 'auditor -> correção -> auditor'. O foco deve ser qualidade sem pressa nem preguiça. Só encerra quando o auditor aprovar.
 - **Chame um novo auditor por rodada** (sem reabrir o anterior) para auditar o filme completo do zero com olhar inédito, ignorando rodadas e correções anteriores.
+
+
+## Produção Cinema-First & Personagem como Complemento
+
+- **Cinema por padrão:** o motor `kit-video` já entrega acabamento cinematográfico na raiz (câmera viva, iluminação ambiente, `cinema-look`, transições e `sfxAuto` ligados por padrão). Foque na narrativa visual, variedade de enquadramentos e ritmo.
+- **Personagem nunca deve limitar a cena:** trate o personagem como um tempero/complemento (use quando a emoção ou reação dele acrescentar algo real), e não como muleta obrigatória em toda cena. Cenas sem personagem com composição visual forte, tipografia expressiva, imagens recortadas, gráficos e câmera viva costumam prender muito mais atenção.

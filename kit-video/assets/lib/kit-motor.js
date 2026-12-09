@@ -9,7 +9,7 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
   const num = (v) => (v === undefined || v === null || v === '' ? NaN : parseFloat(v));
 
   const kinds = {
-    rise:      () => ({ from: { y: 34, opacity: 0 },  to: { y: 0, opacity: 1 } }),
+    rise:       () => ({ from: { y: 30, scale: 0.975, opacity: 0 }, to: { y: 0, scale: 1, opacity: 1, duration: 0.68, ease: 'power3.out' } }),
     riseSlow:  () => ({ from: { y: 58, opacity: 0 },  to: { y: 0, opacity: 1, duration: 0.95 } }),
     fade:      () => ({ from: { opacity: 0 },          to: { opacity: 1, duration: 0.72 } }),
     pop:       () => ({ from: { scale: 0.6, opacity: 0 }, to: { scale: 1, opacity: 1, ease: 'back.out(1.6)' } }),
