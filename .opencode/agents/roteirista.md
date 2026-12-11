@@ -86,5 +86,5 @@ A seguir temos exemplos que não devem ser seguidos ao pé da letra, são apenas
 
 ## Entrega
 
-- `roteiro.md`: só o texto final, pronto pra gravar. Sem marcações de cena e sem comentários de processo.
+- `roteiro.md`: só o texto final, pronto pra gravar. Sem marcações de cena, sem comentários de processo e **sem gerar títulos, ideias de thumbnail ou descrição** (a embalagem é feita em etapa separada depois do vídeo pronto).
 - `fontes.md`: gere apenas quando o roteiro usar dados, números ou referências pesquisadas. Liste cada fato ligado à sua fonte (trecho do roteiro → link).

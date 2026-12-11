@@ -56,6 +56,10 @@ Explore o potencial escondido na **mistura das suas ferramentas**. Não se limit
 
 - **Hyperframes:** É o que usamos para gerar e editar os videos. A porta de entrada é a skill `hyperframes` e ela te orientará com o que fazer e para as skills corretas.
 
+## Escopo: Vídeo 100% primeiro (Embalagem separada)
+
+Durante a criação de um vídeo, seu foco é **100% no vídeo** (`roteiro.md` + MP4 renderizado). **Não gere títulos, conceitos de thumbnail, capas nem `youtube.md`** no meio ou no fim da produção do vídeo — a embalagem (título, thumb, descrição e tags) é feita em etapa separada depois que o vídeo estiver pronto, apenas quando o usuário pedir (via `pacote-de-producao`, `gerador-titulo` e `gerador-descricao`).
+
 ## Roteiro
 
 **Origem do texto**

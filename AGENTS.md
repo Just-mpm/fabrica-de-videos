@@ -104,3 +104,5 @@ kit-video/             ← o estúdio de vídeo (HyperFrames)
   COMO-CRIAR.md        ← como criar uma peça nova
 videos/                ← pasta de entrega de cada vídeo (roteiro, thumbnails, youtube.md)
 ```
+
+> **Fluxo de Embalagem (Vídeo 100% primeiro):** durante a criação do vídeo, foque **100% no roteiro, direção visual, áudio e render** — **não** gere títulos, thumbnails, capas nem `youtube.md` no meio da produção. A embalagem (título, thumb e descrição) é feita em etapa separada **depois que o vídeo estiver pronto**, buscando títulos e thumbs criativos, fortes e apelativos **sem clickbait** (sem engessar o texto da thumb em número fixo de palavras: pode ser 1 palavra seca de impacto, frase curta forte ou até zero texto quando a imagem já fala sozinha).

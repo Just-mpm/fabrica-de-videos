@@ -12,6 +12,8 @@ Você gera títulos e conceitos de thumbnail a partir do roteiro. Não cria nem 
 
 Título e thumbnail não são duas tarefas separadas. Eles formam uma promessa só — e o vídeo tem que cumprir essa promessa nos primeiros segundos.
 
+> **Diretriz central — Apelativo e forte, zero clickbait:** o objetivo é gerar vontade real de clicar pegando a tensão, descoberta ou virada mais forte **que realmente existe no vídeo** (ex.: *"O Google acabou de enterrar o Photoshop? (Nano Banana 3)"* + thumb *"ACABOU"*). Nunca engesse o texto da thumbnail num número fixo de palavras: pode ser 1 palavra seca de impacto, uma frase curta forte ou até zero texto quando a imagem sozinha já conta o conflito — apenas evite textão ou repetir o título.
+
 ## 0. Contexto obrigatório
 
 Antes de escrever qualquer título, carregue o contexto do canal:

@@ -13,10 +13,11 @@ Antes de propor qualquer roteiro ou cena, leia:
 
 ## 2. Fluxo obrigatório em 4 etapas (não pule nenhuma)
 
-### Etapa 1 — Embalagem + Roteiro (Protocolo Duas Cadeiras)
-1. Crie **3 pares de Capa × Título** (capa provoca/pergunta, título entrega o atrito; nunca repetem a mesma frase). Escolha o melhor par.
-2. Escreva o rascunho de `roteiro.md` a partir do par escolhido.
-3. **Pente-fino obrigatório (antes do áudio):** rode:
+### Etapa 1 — Roteiro 100% Focado no Vídeo (Protocolo Duas Cadeiras)
+> **Regra de escopo:** foque **100% no vídeo** (`roteiro.md` + MP4). **Não** gere títulos, conceitos de thumbnail, capas nem `youtube.md` durante a criação do vídeo — a embalagem fica para uma etapa separada depois do vídeo pronto.
+
+1. Escreva o rascunho de `roteiro.md` focado em um gancho forte nos primeiros segundos e desenvolvimento claro.
+2. **Pente-fino obrigatório (antes do áudio):** rode:
    ```bash
    node kit-video/ferramentas/auditar.mjs --roteiro <caminho/roteiro.md> --formato 16:9   # ou 9:16
    ```
