@@ -255,14 +255,14 @@ export function gerarIndexHtml({
       width: ${W}px;
       height: ${H}px;
       overflow: hidden;
-      background: var(--bg, #071226);
+      background: var(--paper, var(--bg, #071226));
     }
     #root {
       position: relative;
       width: ${W}px;
       height: ${H}px;
       overflow: hidden;
-      background: var(--bg, #071226);
+      background: var(--paper, var(--bg, #071226));
     }
     #root > .clip {
       position: absolute;

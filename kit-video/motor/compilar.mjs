@@ -51,6 +51,7 @@ import { MIN_JANELA } from "../biblioteca/pecas/fim.mjs";
 import { caixasDaCena } from "../biblioteca/medidas.mjs";
 import { prepararTrilhaMixada, medirDuracaoFaixa } from "../biblioteca/trilha.mjs";
 import { efeito } from "../biblioteca/som.mjs";
+import { garantirSfxPadrao } from "../ferramentas/auditar.mjs";
 
 import { envolverComposicao, gerarIndexHtml } from "./motor.mjs";
 import { normalizarAlvo, tentarMedirPecaEstatica, medirAlvoNoDom } from "./medir-alvo.mjs";
@@ -816,22 +817,24 @@ export async function compilarFilme(
       }
     }
 
-    // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras` + `sfxAuto` ligado por padrão no modo Cinema-First)
+    // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras` + sfxAuto inteligente com dedup 0.35s)
     const sfxAutoGerados = [];
     if (modoCinema && film.sfxAuto !== false) {
+      try { garantirSfxPadrao(kitDir); } catch {}
+      const ef = (src, t, alvo = -16) => efeito(src, t, { alvo, medir: path.resolve(kitDir, src) });
       for (const tr of transicoesPrep) {
         if (tr.nome === "chicote") {
-          sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), { alvo: -16 }));
+          sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), -16));
         } else if (tr.nome === "explosao-forma") {
-          sfxAutoGerados.push(efeito("assets/sfx/pop.wav", +(tr.em + tr.dur * 0.42).toFixed(3), { alvo: -15 }));
+          sfxAutoGerados.push(ef("assets/sfx/pop.wav", +(tr.em + tr.dur * 0.42).toFixed(3), -15));
         } else if (tr.nome === "fita-corte" || tr.nome === "rasgo") {
-          sfxAutoGerados.push(efeito("assets/sfx/papel.wav", +(tr.em + 0.08).toFixed(3), { alvo: -16 }));
+          sfxAutoGerados.push(ef("assets/sfx/papel.wav", +(tr.em + 0.08).toFixed(3), -16));
         } else if (tr.nome === "zoom-corte" || tr.nome === "persiana") {
-          sfxAutoGerados.push(efeito("assets/sfx/thud.wav", +(tr.em + tr.dur * 0.42).toFixed(3), { alvo: -15 }));
+          sfxAutoGerados.push(ef("assets/sfx/thud.wav", +(tr.em + tr.dur * 0.42).toFixed(3), -15));
         } else if (tr.nome === "flash-luz") {
-          sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.08).toFixed(3), { alvo: -17 }));
+          sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.08).toFixed(3), -17));
         } else {
-          sfxAutoGerados.push(efeito("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), { alvo: -18 }));
+          sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), -18));
         }
       }
       for (const cena of cenasPrep) {
@@ -840,21 +843,41 @@ export async function compilarFilme(
           if (!p?.tipo) continue;
           const tPeca = cena.start + (Number.isFinite(Number(p.at)) ? Number(p.at) : 0.25);
           if (p.tipo === "odometro") {
-            sfxAutoGerados.push(efeito("assets/sfx/contagem.wav", +tPeca.toFixed(3), { alvo: -16 }));
+            sfxAutoGerados.push(ef("assets/sfx/contagem.wav", +tPeca.toFixed(3), -16));
           } else if (p.tipo === "papel-rasgado") {
-            sfxAutoGerados.push(efeito("assets/sfx/papel.wav", +tPeca.toFixed(3), { alvo: -16 }));
+            sfxAutoGerados.push(ef("assets/sfx/papel.wav", +tPeca.toFixed(3), -16));
           } else if (p.tipo === "recorte-jornal") {
-            sfxAutoGerados.push(efeito("assets/sfx/papel.wav", +tPeca.toFixed(3), { alvo: -16 }));
+            sfxAutoGerados.push(ef("assets/sfx/papel.wav", +tPeca.toFixed(3), -16));
             const tMarca = cena.start + (Number.isFinite(Number(p.marcaAt)) ? Number(p.marcaAt) : 0.9);
-            sfxAutoGerados.push(efeito("assets/sfx/caneta.wav", +tMarca.toFixed(3), { alvo: -16 }));
+            sfxAutoGerados.push(ef("assets/sfx/caneta.wav", +tMarca.toFixed(3), -16));
           } else if (p.tipo === "polaroid") {
-            sfxAutoGerados.push(efeito("assets/sfx/clique.wav", +tPeca.toFixed(3), { alvo: -17 }));
+            sfxAutoGerados.push(ef("assets/sfx/clique.wav", +tPeca.toFixed(3), -17));
+          } else if (p.tipo === "notificacao-cinema") {
+            sfxAutoGerados.push(ef("assets/sfx/mensagem.wav", +tPeca.toFixed(3), -16));
+          } else if (p.tipo === "numero-impacto" || p.anim === "slam") {
+            sfxAutoGerados.push(ef("assets/sfx/thud.wav", +tPeca.toFixed(3), -17));
+          } else if (p.tipo === "marcador") {
+            sfxAutoGerados.push(ef("assets/sfx/marca-texto.wav", +tPeca.toFixed(3), -17));
           }
         }
       }
     }
 
-    const sfxAutoValidos = sfxAutoGerados.filter((s) => s?.src && fs.existsSync(path.resolve(kitDir, s.src)));
+    // Deduplicacao temporal (janela 0.35s): manuais tem prioridade sobre auto-SFX
+    const manuaisStart = [...(film.sfx || []), ...sfxExtrasColetados]
+      .map((s) => Number(s?.start ?? s?.em))
+      .filter((n) => Number.isFinite(n));
+    const sfxAutoValidos = [];
+    const autoTempos = [];
+    for (const s of sfxAutoGerados) {
+      if (!s?.src || !fs.existsSync(path.resolve(kitDir, s.src))) continue;
+      const t = Number(s.start ?? 0);
+      const colideManual = manuaisStart.some((mt) => Math.abs(mt - t) < 0.35);
+      const colideAuto = autoTempos.some((at) => Math.abs(at - t) < 0.35);
+      if (colideManual || colideAuto) continue;
+      autoTempos.push(t);
+      sfxAutoValidos.push(s);
+    }
     const sfxBrutos = [...(film.sfx || []), ...sfxExtrasColetados, ...sfxAutoValidos];
     const sfxVistos = new Set();
     const sfxPrep = [];

@@ -340,3 +340,20 @@ antes da regra — o detalhe e as isenções estão em `COMO-CRIAR.md` § 0d.
 
 - **Toda cena já nasce cinematográfica por padrão:** o motor ativa automaticamente `cinema-look` (grão + vinheta), câmera viva alternada por cena, iluminação ambiente (`.lv-ambiente`) em cenas sem fundo próprio, transições suaves nos cortes e `sfxAuto` (quando os WAVs existem). Não é preciso lembrar de ligar flags manuais — para desligar em algum caso pontual, passe `producao: "cru"` no filme ou `camera: false` / `cinemaLook: false` / `transicaoAuto: false`.
 - **Personagem é complemento, nunca limite:** a peça `figura` (mascote/personagem) deve entrar **apenas quando a expressão ou reação dele soma à narrativa** — nunca por hábito em 100% das cenas. Priorize composições cinematográficas cheias (auto-layouts `palco`, `split`, `mural`, `trio`, imagens em tela cheia, gráficos animados, tipografia cinética, `spotlight-foto`, `mapa-rota`, `canvas` 2.5D).
+
+---
+
+## Auditoria Unificada, Prancha & SFX (`ferramentas/auditar.mjs`)
+
+Use o canivete suíço de qualidade antes de chamar o auditor visual ou renderizar:
+
+```powershell
+node ferramentas\auditar.mjs --roteiro ..\videos\<slug>\roteiro.md --formato 16:9
+node ferramentas\auditar.mjs montagem\<slug>.mjs
+node ferramentas\auditar.mjs montagem\<slug>.mjs --prancha
+node ferramentas\auditar.mjs --sfx   # preenche WAVs ausentes sem sobrescrever o acervo
+```
+
+- **`--roteiro`:** checa vícios de IA, abertura genérica, ritmo de fala e duração estimada antes do TTS.
+- **Montagem:** unifica `vazios`, `marcas-fora`, `auditar-pecas`, `mapa-visual`, `poses-do-filme` + detecção de cenas gêmeas, parede de texto e monotonia de ritmo.
+- **`--prancha`:** gera folhas de contato 3×3 (16:9) ou 4×3 (9:16) com timestamp e ID da cena estampados em cada quadro.

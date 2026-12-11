@@ -68,7 +68,7 @@ export function aplicarFlagsVerticais(subcmd, flags, vertical) {
 }
 
 function limparSujeiraHf(dirAlvo, { preservarTmp = false } = {}) {
-  const alvos = preservarTmp ? [".hyperframes"] : [".hf-tmp", ".hyperframes"];
+  const alvos = preservarTmp ? [] : [".hf-tmp", ".hyperframes"];
   for (const nome of alvos) {
     const p = path.join(dirAlvo, nome);
     if (fs.existsSync(p)) {

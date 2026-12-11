@@ -154,10 +154,12 @@ A diferença entre um título bom e um ruim quase nunca é criatividade — é e
 
 ## 4. Thumbnail: trabalho diferente do título
 
-A thumbnail não repete o título — ela completa o que o título não consegue mostrar.
+A thumbnail não repete o título — os dois funcionam juntos de forma natural e leve, sem fórmulas engessadas de marqueteiro nem "cara de IA".
 
-- **Regra anti-literalidade (conversa, não resumo):** título e thumbnail funcionam como uma conversa — **situação × reação, emoção, ironia ou contraste** — mantendo vínculo real com o roteiro. Evite traduzir o mesmo dado técnico do título na capa (ex.: ruim = Título `"Gemini sugou minha cota de 3% para 30%"` + Thumb `"3→30%?"`; bom = Título `"Socorro, o Gemini quase me deixou pobre"` + Thumb `"Muito triste, cara"`).
-- **Formato livre na capa:** a manchete não precisa ser sempre uma pergunta com `?` — use **pergunta curta, reação, afirmação ou contraste** que converse com o título.
+- **Título natural e curto (50–60 caracteres):** frase conversada, como alguém falando para um amigo (evite travessão artificial `"Não é X — é Y"` e clichês de clickbait). Se passar um pouco, o essencial precisa vir logo no começo para não cortar no celular.
+- **Thumb com peso real e zero spoiler (2 a 5 palavras):** pode ser fala em 1ª pessoa, reação espontânea, pergunta direta ou curiosidade sobre o tema, sempre conversando com uma cena visual concreta. Evite frase morna/genérica, spoiler da resposta e literalidade técnica (`"3→30%?"`).
+- **Liberdade de formato:** pode ter `?` nos dois se fluir naturalmente; só não vale copiar exatamente a mesma frase nos dois lugares.
+- **Teste único:** *"Parece algo que uma pessoa normal escreveria? Dá vontade natural de clicar no celular?"*
 - **Responsabilidade:** este subagente gera apenas **conceitos em texto** (`titulos.md`); a geração da imagem da thumbnail é sempre responsabilidade do agente principal.
 
 O título diz sobre o que é. A thumbnail mostra a situação, o contraste, a emoção ou o obstáculo.
