@@ -57,6 +57,25 @@ import { garantirSfxPadrao } from "../ferramentas/auditar.mjs";
 
 import { envolverComposicao, gerarIndexHtml } from "./motor.mjs";
 import { normalizarAlvo, tentarMedirPecaEstatica, medirAlvoNoDom } from "./medir-alvo.mjs";
+import {
+  sugerirMaisProximo,
+  sugerirMaisProximos,
+  TEMAS_VALIDOS,
+  ANIMS_VALIDOS,
+  criarDiagnostico,
+  formatarDiagnosticos,
+} from "./validar.mjs";
+
+export { sugerirMaisProximo, sugerirMaisProximos, TEMAS_VALIDOS, ANIMS_VALIDOS, criarDiagnostico, formatarDiagnosticos };
+
+const TEMAS_SET = new Set(TEMAS_VALIDOS);
+const ANIMS_SET = new Set(ANIMS_VALIDOS);
+const EXTENSOES_VIDEO = /\.(mp4|webm|mov|mkv)$/i;
+const DEFAULT_DUR_VIDEO = {
+  "clipe-citacao": 8,
+  "prova-tela": 8,
+  telao: 10,
+};
 
 export const CENAS = {
   livre: cenaLivre,
@@ -116,10 +135,27 @@ function semAcentos(s) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+function sugerirArquivoNaPasta(kitDir, srcRel) {
+  try {
+    const abs = path.resolve(kitDir, srcRel);
+    const dir = path.dirname(abs);
+    if (!fs.existsSync(dir)) return null;
+    const arquivos = fs.readdirSync(dir);
+    return sugerirMaisProximo(path.basename(abs), arquivos, 4);
+  } catch {
+    return null;
+  }
+}
+
+function ehUrlExterna(src) {
+  return /^(https?:|data:|blob:)/i.test(String(src || "").trim());
+}
+
 /**
  * Carrega e mescla todas as palavras alinhadas de `film.fala` e `film.palavras`.
+ * Quando `erros` é fornecido, acumula erro de arquivo ausente em vez de dar throw.
  */
-export function carregarPalavrasFala(film, kitDir = process.cwd()) {
+export function carregarPalavrasFala(film, kitDir = process.cwd(), erros = null) {
   const palavras = [];
 
   if (Array.isArray(film.palavras)) {
@@ -145,6 +181,20 @@ export function carregarPalavrasFala(film, kitDir = process.cwd()) {
     if (!jsonRel) continue;
     const abs = path.resolve(kitDir, jsonRel);
     if (!fs.existsSync(abs)) {
+      const sug = sugerirArquivoNaPasta(kitDir, jsonRel);
+      const diag = criarDiagnostico({
+        codigo: "FALA_INEXISTENTE",
+        cena: "fala",
+        campo: "film.fala",
+        mensagem: `arquivo JSON de fala não encontrado em "${jsonRel}"`,
+        fix: sug
+          ? `você quis dizer "${path.posix.join(path.posix.dirname(jsonRel.replace(/\\/g, "/")), sug)}"? Ou gere com \`py -3 ferramentas/palavras.py\``
+          : `verifique o caminho em \`film.fala\` ou gere o JSON com \`py -3 ferramentas/palavras.py\``,
+      });
+      if (Array.isArray(erros)) {
+        erros.push(diag);
+        continue;
+      }
       throw new Error(`fala: arquivo JSON não encontrado em "${jsonRel}"`);
     }
     const parsed = JSON.parse(fs.readFileSync(abs, "utf8"));
@@ -196,6 +246,10 @@ export function resolverAncoraPalavra(valor, palavras, { janela = null, relativo
   const alvoSemAcento = semAcentos(alvoLimpo);
   if (!alvoLimpo) return null;
 
+  if (!Array.isArray(palavras) || palavras.length === 0) {
+    return { naoEncontrada: true, semFala: true, raw, termo: termoBruto, sugestoes: [] };
+  }
+
   const buscarEm = (pool) => {
     const exatos = pool.filter((w) => limparPalavra(w.word) === alvoLimpo);
     if (exatos.length >= ocorrencia) return exatos[ocorrencia - 1];
@@ -205,12 +259,17 @@ export function resolverAncoraPalavra(valor, palavras, { janela = null, relativo
   };
 
   let hit = null;
+  let subPool = null;
   if (janela) {
-    const sub = palavras.filter((w) => w.start >= janela.inicio - 0.6 && w.start <= janela.fim + 0.6);
-    hit = buscarEm(sub);
+    subPool = palavras.filter((w) => w.start >= janela.inicio - 0.6 && w.start <= janela.fim + 0.6);
+    hit = buscarEm(subPool);
   }
   if (!hit) hit = buscarEm(palavras);
-  if (!hit) return { naoEncontrada: true, raw, termo: termoBruto };
+  if (!hit) {
+    const poolSug = (subPool && subPool.length ? subPool : palavras).map((w) => limparPalavra(w.word)).filter(Boolean);
+    const sugestoes = sugerirMaisProximos(alvoLimpo, poolSug, { maxDist: 3, limite: 3 });
+    return { naoEncontrada: true, semFala: false, raw, termo: termoBruto, sugestoes };
+  }
 
   const absT = hit.start + delta;
   const finalT = Math.max(0, +(absT - relativoA).toFixed(2));
@@ -229,12 +288,12 @@ export function resolverAncoraPalavra(valor, palavras, { janela = null, relativo
  * `linhas`, `itens`, `mensagens`, `camera`, `conectores`, `aparecer`) e resolve
  * todas as âncoras de palavra.
  */
-export function resolverAncorasRecursivo(obj, palavras, ctx, registros = [], avisos = []) {
+export function resolverAncorasRecursivo(obj, palavras, ctx, registros = [], errosOuAvisos = []) {
   if (!obj || typeof obj !== "object") return obj;
 
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i += 1) {
-      resolverAncorasRecursivo(obj[i], palavras, ctx, registros, avisos);
+      resolverAncorasRecursivo(obj[i], palavras, ctx, registros, errosOuAvisos);
     }
     return obj;
   }
@@ -244,11 +303,22 @@ export function resolverAncorasRecursivo(obj, palavras, ctx, registros = [], avi
       const res = resolverAncoraPalavra(val, palavras, ctx);
       if (res) {
         if (res.naoEncontrada) {
-          avisos.push({
-            codigo: "ANCORA_NAO_ENCONTRADA",
-            onde: ctx.onde || "cena",
-            mensagem: `âncora de fala "${val}" não encontrada em film.fala/film.palavras (mantido 0)`,
-          });
+          const dicaSug = res.sugestoes?.length
+            ? `você quis dizer ${res.sugestoes.map((s) => `"${s}"`).join(", ")}?`
+            : res.semFala
+              ? `informe \`film.fala\`/\`film.palavras\` ou troque \`${chave}: "${val}"\` por segundos numéricos (ex.: \`${chave}: 0.5\`)`
+              : `confira a grafia em \`fala.json\` ou use segundos numéricos em \`${chave}\``;
+          errosOuAvisos.push(
+            criarDiagnostico({
+              codigo: "ANCORA_NAO_ENCONTRADA",
+              cena: ctx.onde || "cena",
+              campo: chave,
+              mensagem: res.semFala
+                ? `âncora de fala "${val}" em \`${chave}\`, mas \`film.fala\`/\`film.palavras\` está ausente ou vazio`
+                : `âncora de fala "${val}" não encontrada em \`film.fala\`/\`film.palavras\``,
+              fix: dicaSug,
+            }),
+          );
           obj[chave] = 0;
         } else {
           obj[chave] = res.valor;
@@ -265,7 +335,7 @@ export function resolverAncorasRecursivo(obj, palavras, ctx, registros = [], avi
     }
 
     if (val && typeof val === "object") {
-      resolverAncorasRecursivo(val, palavras, ctx, registros, avisos);
+      resolverAncorasRecursivo(val, palavras, ctx, registros, errosOuAvisos);
     }
   }
   return obj;
@@ -291,22 +361,165 @@ function injetarJanelaFim(cena, janelaDur) {
   percorrer(cena.valores?.pecas);
 }
 
-function verificarSobreposicaoCaixas(caixas = [], cenaId, avisos = []) {
-  const textos = caixas.filter((c) => c && Number.isFinite(c.x) && Number.isFinite(c.y) && c.w > 0 && c.h > 0);
-  for (let i = 0; i < textos.length; i += 1) {
-    for (let j = i + 1; j < textos.length; j += 1) {
-      const a = textos[i];
-      const b = textos[j];
+function caixasCoexistem(a, b) {
+  const aIni = Number.isFinite(Number(a.at)) ? Number(a.at) : 0;
+  const aFim = Number.isFinite(Number(a.at2)) ? Number(a.at2) : Infinity;
+  const bIni = Number.isFinite(Number(b.at)) ? Number(b.at) : 0;
+  const bFim = Number.isFinite(Number(b.at2)) ? Number(b.at2) : Infinity;
+  return aIni < bFim && bIni < aFim;
+}
+
+export function verificarSobreposicaoCaixas(caixas = [], cenaId, avisos = [], { formato = "16:9", W = 1920, H = 1080 } = {}) {
+  const validas = caixas.filter((c) => c && Number.isFinite(c.x) && Number.isFinite(c.y) && c.w > 0 && c.h > 0);
+  for (let i = 0; i < validas.length; i += 1) {
+    const a = validas[i];
+    // Checagem de safe zone / fora da tela
+    if (formato === "9:16") {
+      const invadeTopo = a.y < 292;
+      const invadeBase = a.y + a.h > 1500;
+      const invadeDireita = a.x + a.w > 960;
+      const invadeEsquerda = a.x < 30;
+      if (invadeTopo || invadeBase || invadeDireita || invadeEsquerda) {
+        avisos.push(
+          criarDiagnostico({
+            codigo: "SAFE_ZONE_INVADIDA",
+            cena: cenaId,
+            campo: a.rotulo || a.tipo || "peça",
+            mensagem: `"${a.rotulo || a.tipo || "peça"}" (${Math.round(a.x)},${Math.round(a.y)} ${Math.round(a.w)}×${Math.round(a.h)}) invade a safe zone de Shorts 9:16 (x:30..960, y:292..1500)`,
+            fix: `use layout automático (\`layout: "palco"|"split"\`) ou ajuste x/y/w para ficar dentro da área segura`,
+          }),
+        );
+      }
+    } else if (a.x < -10 || a.y < -10 || a.x + a.w > W + 10 || a.y + a.h > H + 10) {
+      avisos.push(
+        criarDiagnostico({
+          codigo: "FORA_DA_TELA",
+          cena: cenaId,
+          campo: a.rotulo || a.tipo || "peça",
+          mensagem: `"${a.rotulo || a.tipo || "peça"}" (${Math.round(a.x)},${Math.round(a.y)} ${Math.round(a.w)}×${Math.round(a.h)}) extrapola o quadro ${W}×${H}`,
+          fix: `ajuste x/y/w/h ou use \`layout: "palco"|"split"\` para manter a peça dentro da tela`,
+        }),
+      );
+    }
+
+    for (let j = i + 1; j < validas.length; j += 1) {
+      const b = validas[j];
       if (a.camada && b.camada && a.camada !== b.camada) continue;
+      if (!caixasCoexistem(a, b)) continue;
       const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
       const iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
       if (ix > 24 && iy > 18) {
-        avisos.push({
-          codigo: "SOBREPOSICAO_TEXTO",
-          onde: cenaId,
-          mensagem: `possível sobreposição entre "${a.rotulo || a.tipo || "peça"}" e "${b.rotulo || b.tipo || "peça"}" (${Math.round(ix)}×${Math.round(iy)} px)`,
-        });
+        avisos.push(
+          criarDiagnostico({
+            codigo: "SOBREPOSICAO_TEXTO",
+            cena: cenaId,
+            campo: `${a.rotulo || a.tipo || "peça"} × ${b.rotulo || b.tipo || "peça"}`,
+            mensagem: `possível sobreposição entre "${a.rotulo || a.tipo || "peça"}" e "${b.rotulo || b.tipo || "peça"}" (${Math.round(ix)}×${Math.round(iy)} px)`,
+            fix: `separe as coordenadas x/y, use \`layout: "split"\` ou defina \`at2\` para tirar a 1ª peça antes da 2ª entrar`,
+          }),
+        );
       }
+    }
+  }
+}
+
+/**
+ * Valida recursivamente peças de uma cena: `anim`/`anim2`/`passos`, arquivos `src` e `durVideo`.
+ */
+function validarPecasCena(pecas, { cenaId, cenaDur, kitDir, erros, avisos }) {
+  if (!Array.isArray(pecas)) return;
+  for (const p of pecas) {
+    if (!p || typeof p !== "object") continue;
+    const nomePeca = p.tipo || "peça";
+
+    // 1. Validar anim / anim2 / passos[].anim
+    for (const campoAnim of ["anim", "anim2"]) {
+      const val = p[campoAnim];
+      if (typeof val === "string" && val.trim() && !ANIMS_SET.has(val)) {
+        const sug = sugerirMaisProximo(val, ANIMS_VALIDOS);
+        erros.push(
+          criarDiagnostico({
+            codigo: "ANIM_INVALIDO",
+            cena: cenaId,
+            campo: `${nomePeca}.${campoAnim}`,
+            mensagem: `animação "${val}" não existe no kit-motor`,
+            fix: sug
+              ? `você quis dizer \`${campoAnim}: "${sug}"\`?`
+              : `use uma animação válida (ex.: "rise", "fade", "pop", "slam", "slideL", "slideR", "fadeOut")`,
+          }),
+        );
+      }
+    }
+    const listaPassos = Array.isArray(p.passosAnim) ? p.passosAnim : Array.isArray(p.passos) ? p.passos : [];
+    for (const passo of listaPassos) {
+      if (passo && typeof passo === "object" && typeof passo.anim === "string" && passo.anim.trim() && !ANIMS_SET.has(passo.anim)) {
+        const sug = sugerirMaisProximo(passo.anim, ANIMS_VALIDOS);
+        erros.push(
+          criarDiagnostico({
+            codigo: "ANIM_INVALIDO",
+            cena: cenaId,
+            campo: `${nomePeca}.passos.anim`,
+            mensagem: `animação "${passo.anim}" em passo não existe no kit-motor`,
+            fix: sug ? `você quis dizer \`anim: "${sug}"\`?` : `use uma animação válida do kit-motor`,
+          }),
+        );
+      }
+    }
+
+    // 2. Validar existência de arquivo em `src` (imagens e vídeos)
+    if (typeof p.src === "string" && p.src.trim() && !ehUrlExterna(p.src)) {
+      const abs = path.resolve(kitDir, p.src);
+      if (!fs.existsSync(abs)) {
+        const sug = sugerirArquivoNaPasta(kitDir, p.src);
+        erros.push(
+          criarDiagnostico({
+            codigo: "ARQUIVO_INEXISTENTE",
+            cena: cenaId,
+            campo: `${nomePeca}.src`,
+            mensagem: `arquivo de mídia não encontrado: "${p.src}"`,
+            fix: sug
+              ? `você quis dizer "${path.posix.join(path.posix.dirname(p.src.replace(/\\/g, "/")), sug)}"?`
+              : `verifique se o arquivo existe em "${abs}"`,
+          }),
+        );
+      } else if (EXTENSOES_VIDEO.test(p.src) || p.durVideo != null) {
+        // 3. Validar durVideo < cena.dur - 0.1 e mediaStart + durVideo > durRealMp4
+        const ehVideo = EXTENSOES_VIDEO.test(p.src);
+        if (ehVideo) {
+          const startVideo = Number.isFinite(Number(p.at)) ? Number(p.at) : 0;
+          const durVideo = Number.isFinite(Number(p.durVideo))
+            ? Number(p.durVideo)
+            : DEFAULT_DUR_VIDEO[nomePeca] ?? null;
+          if (durVideo !== null && startVideo + durVideo < cenaDur - 0.1) {
+            avisos.push(
+              criarDiagnostico({
+                codigo: "VIDEO_CURTO_TELA_PRETA",
+                cena: cenaId,
+                campo: `${nomePeca}.durVideo`,
+                mensagem: `vídeo "${p.src}" termina em ${(startVideo + durVideo).toFixed(2)}s (at=${startVideo}s + durVideo=${durVideo}s), antes do fim da cena (${cenaDur}s) — risco de ${(cenaDur - (startVideo + durVideo)).toFixed(2)}s de tela preta`,
+                fix: `defina \`durVideo: ${+(cenaDur - startVideo).toFixed(2)}\` ou reduza \`cena.dur\` para ${(startVideo + durVideo).toFixed(2)}`,
+              }),
+            );
+          }
+          const durRealMp4 = medirDuracaoFaixa(abs);
+          const mediaStart = Number.isFinite(Number(p.mediaStart)) ? Number(p.mediaStart) : 0;
+          if (durRealMp4 !== null && durVideo !== null && mediaStart + durVideo > durRealMp4 + 0.15) {
+            avisos.push(
+              criarDiagnostico({
+                codigo: "VIDEO_EXCEDE_ARQUIVO",
+                cena: cenaId,
+                campo: `${nomePeca}.durVideo`,
+                mensagem: `mediaStart (${mediaStart}s) + durVideo (${durVideo}s) = ${(mediaStart + durVideo).toFixed(2)}s excede a duração real de "${p.src}" (${durRealMp4}s)`,
+                fix: `reduza \`durVideo\` para no máximo ${Math.max(0.5, +(durRealMp4 - mediaStart).toFixed(2))} ou ajuste \`mediaStart\``,
+              }),
+            );
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(p.pecas)) {
+      validarPecasCena(p.pecas, { cenaId, cenaDur, kitDir, erros, avisos });
     }
   }
 }
@@ -350,9 +563,22 @@ export function gerarCatalogoMd() {
     linhas.push(`| \`${nome}\` | ${esc(c.funcao)} | ${esc(c.duracao)} |`);
   }
 
-  linhas.push("", "## Peças (o desenho)", "", "| Peça | Quando usar | Aceita | Não faz |", "| --- | --- | --- |");
+  const pecasCore = [];
+  const pecasOutras = [];
   for (const [nome, mod] of Object.entries(PECAS)) {
     const c = mod.contrato || {};
+    if (c.camada === "core") pecasCore.push([nome, c]);
+    else pecasOutras.push([nome, c]);
+  }
+
+  linhas.push("", `## Peças — Núcleo Recomendado (${pecasCore.length})`, "", "| Peça | Quando usar | Aceita | Não faz |", "| --- | --- | --- | --- |");
+  for (const [nome, c] of pecasCore) {
+    const aceita = c.usa || lista([...(c.obrigatorios || []), ...(c.opcionais || [])]);
+    linhas.push(`| \`${nome}\` | ${esc(c.funcao)} | ${esc(aceita)} | ${esc(c.naoFaz)} |`);
+  }
+
+  linhas.push("", `## Peças — Especializadas / Legado (${pecasOutras.length})`, "", "| Peça | Quando usar | Aceita | Não faz |", "| --- | --- | --- | --- |");
+  for (const [nome, c] of pecasOutras) {
     const aceita = c.usa || lista([...(c.obrigatorios || []), ...(c.opcionais || [])]);
     linhas.push(`| \`${nome}\` | ${esc(c.funcao)} | ${esc(aceita)} | ${esc(c.naoFaz)} |`);
   }
@@ -392,7 +618,23 @@ export async function compilarFilme(
   const arquivosExternos = new Map(); // relPath -> absPath
 
   // 1. Carregar palavras de fala (se houver)
-  const palavras = carregarPalavrasFala(film, kitDir);
+  const palavras = carregarPalavrasFala(film, kitDir, erros);
+
+  // 1b. Validar `film.tema` (se informado)
+  if (typeof film.tema === "string" && film.tema.trim() && !TEMAS_SET.has(film.tema)) {
+    const sug = sugerirMaisProximo(film.tema, TEMAS_VALIDOS);
+    erros.push(
+      criarDiagnostico({
+        codigo: "TEMA_INVALIDO",
+        cena: "filme",
+        campo: "film.tema",
+        mensagem: `tema "${film.tema}" não existe`,
+        fix: sug
+          ? `você quis dizer \`tema: "${sug}"\`? Temas válidos: ${TEMAS_VALIDOS.join(", ")}`
+          : `use um dos temas válidos: ${TEMAS_VALIDOS.join(", ")}`,
+      }),
+    );
+  }
 
   // 2. Normalizar e calcular timeline das cenas (incluindo MIN_JANELA do `fim`)
   if (!Array.isArray(film.cenas) || film.cenas.length === 0) {
@@ -408,7 +650,16 @@ export async function compilarFilme(
     const id = c.id || `c${String(i + 1).padStart(2, "0")}-${c.bloco || "cena"}`;
     let dur = Number(c.dur);
     if (!Number.isFinite(dur) || dur <= 0) {
-      throw new Error(`cena "${id}": informe uma duração positiva em segundos (dur)`);
+      erros.push(
+        criarDiagnostico({
+          codigo: "CENA_DUR_INVALIDA",
+          cena: id,
+          campo: "dur",
+          mensagem: `duração inválida (${c.dur}) — informe um número positivo em segundos`,
+          fix: `defina \`dur: 4.0\` (ou a duração real da fala na cena)`,
+        }),
+      );
+      continue;
     }
 
     const ehUltima = i === film.cenas.length - 1;
@@ -442,12 +693,40 @@ export async function compilarFilme(
     for (const cena of cenasPrep) {
       const mod = CENAS[cena.bloco];
       if (!mod) {
-        throw new Error(
-          `cena "${cena.id}": bloco "${cena.bloco}" não existe — use: ${Object.keys(CENAS).join(", ")}`,
+        const sug = sugerirMaisProximo(cena.bloco, Object.keys(CENAS));
+        erros.push(
+          criarDiagnostico({
+            codigo: "BLOCO_DESCONHECIDO",
+            cena: cena.id,
+            campo: "bloco",
+            mensagem: `bloco "${cena.bloco}" não existe`,
+            fix: sug
+              ? `você quis dizer \`bloco: "${sug}"\`? Blocos válidos: ${Object.keys(CENAS).join(", ")}`
+              : `use um bloco válido: ${Object.keys(CENAS).join(", ")}`,
+          }),
+        );
+        continue;
+      }
+
+      // Validar tema da cena
+      const temaCena = cena.valores?.tema || cena.tema || null;
+      if (typeof temaCena === "string" && temaCena.trim() && !TEMAS_SET.has(temaCena)) {
+        const sug = sugerirMaisProximo(temaCena, TEMAS_VALIDOS);
+        erros.push(
+          criarDiagnostico({
+            codigo: "TEMA_INVALIDO",
+            cena: cena.id,
+            campo: "tema",
+            mensagem: `tema "${temaCena}" não existe`,
+            fix: sug
+              ? `você quis dizer \`tema: "${sug}"\`? Temas válidos: ${TEMAS_VALIDOS.join(", ")}`
+              : `use um dos temas válidos: ${TEMAS_VALIDOS.join(", ")}`,
+          }),
         );
       }
 
-      if (palavras.length > 0 && cena.valores) {
+      // Resolver âncoras recursivamente (inclusive quando palavras está vazio, para detectar âncoras órfãs!)
+      if (cena.valores) {
         resolverAncorasRecursivo(
           cena.valores,
           palavras,
@@ -457,8 +736,38 @@ export async function compilarFilme(
             relativoA: cena.start,
           },
           ancorasResolvidas,
-          avisos,
+          erros,
         );
+      }
+
+      // Validar mídia (src), durVideo e anims nas peças da cena
+      if (cena.bloco === "livre" && Array.isArray(cena.valores?.pecas)) {
+        validarPecasCena(cena.valores.pecas, { cenaId: cena.id, cenaDur: cena.dur, kitDir, erros, avisos });
+      } else if (cena.bloco === "canvas" && Array.isArray(cena.valores?.estacoes)) {
+        for (const est of cena.valores.estacoes) {
+          if (Array.isArray(est?.pecas)) {
+            validarPecasCena(est.pecas, { cenaId: cena.id, cenaDur: cena.dur, kitDir, erros, avisos });
+          }
+        }
+      } else if (cena.bloco === "custom" && typeof cena.valores?.src === "string" && !ehUrlExterna(cena.valores.src)) {
+        const absCustom = path.resolve(kitDir, cena.valores.src);
+        const relCustom = path.relative(kitDir, absCustom);
+        const foraDaPasta = relCustom.startsWith("..") || path.isAbsolute(relCustom);
+        if (!foraDaPasta && !fs.existsSync(absCustom)) {
+          const sug = sugerirArquivoNaPasta(kitDir, cena.valores.src);
+          erros.push(
+            criarDiagnostico({
+              codigo: "ARQUIVO_INEXISTENTE",
+              cena: cena.id,
+              campo: "valores.src",
+              mensagem: `arquivo HTML da cena custom não encontrado: "${cena.valores.src}"`,
+              fix: sug
+                ? `você quis dizer "${path.posix.join(path.posix.dirname(cena.valores.src.replace(/\\/g, "/")), sug)}"?`
+                : `verifique se o arquivo existe em "${absCustom}"`,
+            }),
+          );
+          continue;
+        }
       }
 
       // Zera acumuladores de CSS, scripts e caixas de medição antes de montar a cena
@@ -471,20 +780,35 @@ export async function compilarFilme(
         valoresCena.tema = cena.tema || film.tema;
       }
 
-      const res = mod.montar({
-        id: cena.id,
-        dur: cena.dur,
-        valores: valoresCena,
-        formato,
-        indiceCena: cenasMapa.length,
-        modoCinema: film.producao !== "cru",
-      });
+      let res;
+      try {
+        res = mod.montar({
+          id: cena.id,
+          dur: cena.dur,
+          valores: valoresCena,
+          formato,
+          indiceCena: cenasMapa.length,
+          modoCinema: film.producao !== "cru",
+        });
+      } catch (err) {
+        if (/sai da pasta/i.test(String(err?.message || err))) throw err;
+        erros.push(
+          criarDiagnostico({
+            codigo: err?.codigo || "PECA_ERRO",
+            cena: cena.id,
+            campo: err?.campo || "valores.pecas",
+            mensagem: err?.message || String(err),
+            fix: err?.fix || `corrija os campos da cena "${cena.id}" conforme a mensagem acima`,
+          }),
+        );
+        continue;
+      }
 
       const cssPecas = cssDePecas();
       const scriptsPecas = scriptsDePecas();
       const caixas = caixasDaCena();
-      if (cena.bloco === "livre" && caixas.length > 1) {
-        verificarSobreposicaoCaixas(caixas, cena.id, avisos);
+      if (cena.bloco === "livre" && caixas.length > 0) {
+        verificarSobreposicaoCaixas(caixas, cena.id, avisos, { formato, W, H });
       }
 
       if (Array.isArray(res.erros)) {
@@ -597,16 +921,43 @@ export async function compilarFilme(
       const tr = transicoesEntrada[i];
       const mod = TRANSICOES[tr.nome];
       if (!mod) {
-        throw new Error(
-          `transição "${tr.nome}" não existe — use: ${Object.keys(TRANSICOES).join(", ")}`,
+        const sug = sugerirMaisProximo(tr.nome, Object.keys(TRANSICOES));
+        erros.push(
+          criarDiagnostico({
+            codigo: "TRANSICAO_DESCONHECIDA",
+            cena: `transicao[${i}]`,
+            campo: "nome",
+            mensagem: `transição "${tr.nome}" não existe`,
+            fix: sug
+              ? `você quis dizer "${sug}"? Transições válidas: ${Object.keys(TRANSICOES).join(", ")}`
+              : `use uma transição válida: ${Object.keys(TRANSICOES).join(", ")}`,
+          }),
         );
+        continue;
       }
       let em = tr.em;
-      if (typeof em === "string" && palavras.length > 0) {
+      if (typeof em === "string") {
         const hit = resolverAncoraPalavra(em, palavras, { relativoA: 0 });
-        if (hit && !hit.naoEncontrada) {
-          ancorasResolvidas.push({ onde: `transicao:${tr.nome}`, chave: "em", de: em, para: hit.valor, abs: hit.abs });
-          em = hit.valor;
+        if (hit) {
+          if (hit.naoEncontrada) {
+            erros.push(
+              criarDiagnostico({
+                codigo: "ANCORA_NAO_ENCONTRADA",
+                cena: `transicao:${tr.nome}`,
+                campo: "em",
+                mensagem: hit.semFala
+                  ? `âncora "${em}" na transição "${tr.nome}", mas \`film.fala\` está ausente/vazio`
+                  : `âncora "${em}" não encontrada em \`film.fala\` na transição "${tr.nome}"`,
+                fix: hit.sugestoes?.length
+                  ? `você quis dizer ${hit.sugestoes.map((s) => `"${s}"`).join(", ")}?`
+                  : `informe \`em\` em segundos numéricos ou confira \`fala.json\``,
+              }),
+            );
+            em = 0;
+          } else {
+            ancorasResolvidas.push({ onde: `transicao:${tr.nome}`, chave: "em", de: em, para: hit.valor, abs: hit.abs });
+            em = hit.valor;
+          }
         }
       }
       em = Math.max(0, Number(em) || 0);
@@ -614,7 +965,22 @@ export async function compilarFilme(
       const id = tr.id || `tr-${String(i + 1).padStart(2, "0")}-${tr.nome}`;
 
       cssDePecas();
-      const res = mod.montar({ id, dur, valores: tr.valores || {}, formato });
+      let res;
+      try {
+        res = mod.montar({ id, dur, valores: tr.valores || {}, formato });
+      } catch (err) {
+        if (/sai da pasta/i.test(String(err?.message || err))) throw err;
+        erros.push(
+          criarDiagnostico({
+            codigo: "TRANSICAO_ERRO",
+            cena: id,
+            campo: "valores",
+            mensagem: err?.message || String(err),
+            fix: `revise os parâmetros da transição "${tr.nome}"`,
+          }),
+        );
+        continue;
+      }
       const cssPecas = cssDePecas();
       const htmlComp = envolverComposicao({
         id,
@@ -651,17 +1017,44 @@ export async function compilarFilme(
       const ov = overlaysBrutos[i];
       const mod = OVERLAYS[ov.nome];
       if (!mod) {
-        throw new Error(
-          `overlay "${ov.nome}" não existe — use: ${Object.keys(OVERLAYS).join(", ")}`,
+        const sug = sugerirMaisProximo(ov.nome, Object.keys(OVERLAYS));
+        erros.push(
+          criarDiagnostico({
+            codigo: "OVERLAY_DESCONHECIDO",
+            cena: `overlay[${i}]`,
+            campo: "nome",
+            mensagem: `overlay "${ov.nome}" não existe`,
+            fix: sug
+              ? `você quis dizer "${sug}"? Overlays válidos: ${Object.keys(OVERLAYS).join(", ")}`
+              : `use um overlay válido: ${Object.keys(OVERLAYS).join(", ")}`,
+          }),
         );
+        continue;
       }
 
       let em = ov.em;
-      if (typeof em === "string" && palavras.length > 0) {
+      if (typeof em === "string") {
         const hit = resolverAncoraPalavra(em, palavras, { relativoA: 0 });
-        if (hit && !hit.naoEncontrada) {
-          ancorasResolvidas.push({ onde: `overlay:${ov.nome}`, chave: "em", de: em, para: hit.valor, abs: hit.abs });
-          em = hit.valor;
+        if (hit) {
+          if (hit.naoEncontrada) {
+            erros.push(
+              criarDiagnostico({
+                codigo: "ANCORA_NAO_ENCONTRADA",
+                cena: `overlay:${ov.nome}`,
+                campo: "em",
+                mensagem: hit.semFala
+                  ? `âncora "${em}" no overlay "${ov.nome}", mas \`film.fala\` está ausente/vazio`
+                  : `âncora "${em}" não encontrada em \`film.fala\` no overlay "${ov.nome}"`,
+                fix: hit.sugestoes?.length
+                  ? `você quis dizer ${hit.sugestoes.map((s) => `"${s}"`).join(", ")}?`
+                  : `informe \`em\` em segundos numéricos ou confira \`fala.json\``,
+              }),
+            );
+            em = 0;
+          } else {
+            ancorasResolvidas.push({ onde: `overlay:${ov.nome}`, chave: "em", de: em, para: hit.valor, abs: hit.abs });
+            em = hit.valor;
+          }
         }
       }
       em = Math.max(0, Number(em) || 0);
@@ -758,9 +1151,10 @@ export async function compilarFilme(
       overlaysPrep.push({ id, nome: ov.nome, em: +em.toFixed(3), dur: +dur.toFixed(3) });
     }
 
-    // 6. Áudios principais (`film.audio`) com duração validada via ffprobe
+    // 6. Áudios principais (`film.audio`) com validação de existência, duração e corte
     const audiosPrep = [];
     const janelasVoz = [];
+    const audiosPrincipais = [];
 
     for (let i = 0; i < (film.audio || []).length; i += 1) {
       const a = film.audio[i];
@@ -768,18 +1162,47 @@ export async function compilarFilme(
       const id = a.id || `audio-${i + 1}`;
       const start = Math.max(0, Number(a.start ?? a.em ?? 0));
       const abs = path.resolve(kitDir, a.src);
-      const durReal = fs.existsSync(abs) ? medirDuracaoFaixa(abs) : null;
 
-      let dur = Number(a.dur);
-      if (!Number.isFinite(dur) || dur <= 0) {
-        dur = durReal ?? Math.max(0.5, durTotal - start);
-      } else if (durReal && dur > durReal + 0.05) {
-        // Evita clip_media_fit quando a montagem pede 0.1s a mais que o MP3 real
-        dur = durReal;
+      if (!ehUrlExterna(a.src) && !fs.existsSync(abs)) {
+        const sug = sugerirArquivoNaPasta(kitDir, a.src);
+        erros.push(
+          criarDiagnostico({
+            codigo: "ARQUIVO_INEXISTENTE",
+            cena: id,
+            campo: "audio.src",
+            mensagem: `arquivo de áudio não encontrado: "${a.src}"`,
+            fix: sug
+              ? `você quis dizer "${path.posix.join(path.posix.dirname(a.src.replace(/\\/g, "/")), sug)}"?`
+              : `verifique se o arquivo existe em "${abs}"`,
+          }),
+        );
+        continue;
       }
-      dur = +Math.max(0.1, Math.min(dur, durTotal - start)).toFixed(3);
 
-      audiosPrep.push({
+      const durReal = fs.existsSync(abs) ? medirDuracaoFaixa(abs) : null;
+      const durPedido = Number(a.dur);
+      const durSemCorte =
+        Number.isFinite(durPedido) && durPedido > 0
+          ? durReal && durPedido > durReal + 0.05
+            ? durReal
+            : durPedido
+          : durReal ?? Math.max(0.5, durTotal - start);
+
+      if (durTotal > 0 && start + durSemCorte > durTotal + 0.5) {
+        const falta = +(start + durSemCorte - durTotal).toFixed(2);
+        erros.push(
+          criarDiagnostico({
+            codigo: "AUDIO_CORTADO",
+            cena: id,
+            campo: "audio",
+            mensagem: `áudio "${a.src}" termina em ${(start + durSemCorte).toFixed(2)}s, mas o vídeo termina em ${durTotal.toFixed(2)}s (${falta}s cortados no final)`,
+            fix: `aumente a duração das cenas em pelo menos ${falta}s ou ajuste \`dur\` do clipe "${id}"`,
+          }),
+        );
+      }
+
+      const dur = +Math.max(0.1, Math.min(durSemCorte, Math.max(0.1, durTotal - start))).toFixed(3);
+      const entry = {
         id,
         src: a.src,
         start: +start.toFixed(3),
@@ -789,9 +1212,49 @@ export async function compilarFilme(
         mediaStart: Number(a.mediaStart ?? 0),
         fadeIn: Number(a.fadeIn ?? 0),
         fadeOut: Number(a.fadeOut ?? 0),
-      });
+      };
 
+      audiosPrep.push(entry);
+      audiosPrincipais.push(entry);
       janelasVoz.push({ start, end: start + dur });
+    }
+
+    // Checagem de silêncio longo no final (> 3s) e sobreposição de faixas de voz
+    if (audiosPrincipais.length > 0 && durTotal > 0) {
+      const maxAudioEnd = Math.max(...audiosPrincipais.map((a) => a.start + a.dur));
+      const sobraMuda = durTotal - maxAudioEnd;
+      if (sobraMuda > 3.0) {
+        avisos.push(
+          criarDiagnostico({
+            codigo: "VIDEO_MUDO_NO_FINAL",
+            cena: "audio",
+            campo: "film.audio",
+            mensagem: `último áudio termina em ${maxAudioEnd.toFixed(2)}s, deixando ${sobraMuda.toFixed(1)}s sem narração até o fim do vídeo (${durTotal.toFixed(2)}s)`,
+            fix: `reduza a duração das cenas finais ou confira se falta um bloco de narração`,
+          }),
+        );
+      }
+
+      for (let i = 0; i < audiosPrincipais.length; i += 1) {
+        for (let j = i + 1; j < audiosPrincipais.length; j += 1) {
+          const a1 = audiosPrincipais[i];
+          const a2 = audiosPrincipais[j];
+          // Só considera overlap problemático se mesma lane (ou ambas sem lane explícita)
+          if (a1.lane !== null && a2.lane !== null && a1.lane !== a2.lane) continue;
+          const overlap = Math.min(a1.start + a1.dur, a2.start + a2.dur) - Math.max(a1.start, a2.start);
+          if (overlap > 0.15) {
+            avisos.push(
+              criarDiagnostico({
+                codigo: "AUDIO_OVERLAP",
+                cena: `${a1.id} × ${a2.id}`,
+                campo: "film.audio",
+                mensagem: `áudios "${a1.id}" e "${a2.id}" se sobrepõem por ${overlap.toFixed(2)}s`,
+                fix: `ajuste \`start\` de "${a2.id}" para >= ${(a1.start + a1.dur).toFixed(2)}s ou coloque em \`lane\` diferente se for camada intencional`,
+              }),
+            );
+          }
+        }
+      }
     }
 
     // 7. Trilha sonora determinística (`film.trilha` via biblioteca/trilha.mjs)
@@ -890,9 +1353,25 @@ export async function compilarFilme(
       const s = sfxBrutos[i];
       if (!s?.src) continue;
       let start = s.start ?? s.em ?? 0;
-      if (typeof start === "string" && palavras.length > 0) {
+      if (typeof start === "string") {
         const hit = resolverAncoraPalavra(start, palavras, { relativoA: 0 });
-        if (hit && !hit.naoEncontrada) {
+        if (hit) {
+          if (hit.naoEncontrada) {
+            erros.push(
+              criarDiagnostico({
+                codigo: "ANCORA_NAO_ENCONTRADA",
+                cena: `sfx:${s.src}`,
+                campo: "start",
+                mensagem: hit.semFala
+                  ? `âncora "${start}" no SFX "${s.src}", mas \`film.fala\` está ausente/vazio`
+                  : `âncora "${start}" não encontrada em \`film.fala\` no SFX "${s.src}"`,
+                fix: hit.sugestoes?.length
+                  ? `você quis dizer ${hit.sugestoes.map((sg) => `"${sg}"`).join(", ")}?`
+                  : `informe \`start\` em segundos numéricos ou confira \`fala.json\``,
+              }),
+            );
+            continue;
+          }
           ancorasResolvidas.push({ onde: `sfx:${s.src}`, chave: "start", de: start, para: hit.valor, abs: hit.abs });
           start = hit.valor;
         }
@@ -905,7 +1384,23 @@ export async function compilarFilme(
       sfxVistos.add(chaveDedup);
 
       const abs = path.resolve(kitDir, s.src);
-      const durReal = fs.existsSync(abs) ? medirDuracaoFaixa(abs) : 0.8;
+      if (!ehUrlExterna(s.src) && !fs.existsSync(abs)) {
+        const sug = sugerirArquivoNaPasta(kitDir, s.src);
+        erros.push(
+          criarDiagnostico({
+            codigo: "ARQUIVO_INEXISTENTE",
+            cena: s.id || `sfx:${s.src}`,
+            campo: "sfx.src",
+            mensagem: `arquivo SFX não encontrado: "${s.src}"`,
+            fix: sug
+              ? `você quis dizer "${path.posix.join(path.posix.dirname(s.src.replace(/\\/g, "/")), sug)}"? Ou rode \`node ferramentas/auditar.mjs --sfx\``
+              : `verifique o caminho em \`film.sfx\` ou rode \`node ferramentas/auditar.mjs --sfx\``,
+          }),
+        );
+        continue;
+      }
+
+      const durReal = medirDuracaoFaixa(abs) ?? 0.8;
       let dur = Number.isFinite(Number(s.dur)) && Number(s.dur) > 0 ? Number(s.dur) : durReal;
       if (durReal && dur > durReal) dur = durReal;
       dur = +Math.max(0.08, Math.min(dur, durTotal - start)).toFixed(3);

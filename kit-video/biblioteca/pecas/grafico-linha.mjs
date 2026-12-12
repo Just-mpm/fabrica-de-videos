@@ -5,10 +5,11 @@
    Herda automaticamente todos os 8 mundos visuais.
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "grafico-linha",
+  camada: "core",
   funcao: "gráfico de linha cinematográfico com curva desenhada ao vivo, área luminosa e selo de variação",
   usa: "titulo, variacao, pontos [{rotulo, valor}], cor, x, y, w, at, dur",
   naoFaz: "não usar menos de 2 pontos ou mais de 8 pontos",
@@ -25,15 +26,9 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    titulo = "CRESCIMENTO",
-    variacao = "+340%",
-    pontos = [
-      { rotulo: "2021", valor: 18 },
-      { rotulo: "2022", valor: 32 },
-      { rotulo: "2023", valor: 48 },
-      { rotulo: "2024", valor: 76 },
-      { rotulo: "2025", valor: 96 },
-    ],
+    titulo = "",
+    variacao = "",
+    pontos = [],
     cor = "var(--cyan)",
     w = null,
     at = 0.25,
@@ -41,12 +36,17 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!Array.isArray(pontos) || pontos.length < 2) {
+    throw new Error('grafico-linha: informe `pontos` com 2 a 8 itens `{ rotulo, valor }`');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const uid = `gl-${++seq}`;
   const gradId = `gl-g-${uid}`;
   const larg = w ?? (vertical ? 860 : 1080);
 
-  const lista = (Array.isArray(pontos) && pontos.length >= 2 ? pontos : [{ rotulo: "A", valor: 20 }, { rotulo: "B", valor: 80 }]).slice(0, 8);
+  const lista = pontos.slice(0, 8);
   const vals = lista.map((pt) => Number(pt.valor) || 0);
   const minV = Math.min(...vals);
   const maxV = Math.max(...vals);
@@ -83,7 +83,7 @@ export function montar(p = {}) {
   else estilo.push(`width:${px(larg)}`);
 
   const html = `
-  <div id="${uid}" class="gl-card" style="${estilo.join(";")}">
+  <div id="${uid}"${idAttr(p)} class="gl-card" style="${estilo.join(";")}">
     <div class="gl-head">
       <div class="gl-title t-body" style="color:${cor}">${esc(titulo)}</div>
       ${variacao ? `<div class="gl-badge t-display" style="color:${cor};border-color:${cor}">${esc(variacao)}</div>` : ""}
@@ -98,15 +98,17 @@ export function montar(p = {}) {
       <line x1="40" y1="336" x2="860" y2="336" stroke="rgba(var(--line-rgb),0.26)" stroke-width="2"/>
       <line x1="40" y1="188" x2="860" y2="188" stroke="rgba(var(--line-rgb),0.12)" stroke-width="1.5" stroke-dasharray="6 8"/>
       <line x1="40" y1="42" x2="860" y2="42" stroke="rgba(var(--line-rgb),0.12)" stroke-width="1.5" stroke-dasharray="6 8"/>
-      <path class="gl-area" d="${dArea}" fill="url(#${gradId})" opacity="0"/>
-      <path class="gl-curve" d="${dLine}" fill="none" stroke="${cor}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+      <path class="gl-area" d="${dArea}" fill="url(#${gradId})" opacity="${semAnim ? 1 : 0}"/>
+      <path class="gl-curve" d="${dLine}" fill="none" stroke="${cor}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="${semAnim ? 0 : 1.1}"/>
       <circle class="gl-pulse" cx="${last.x}" cy="${last.y}" r="22" fill="none" stroke="${cor}" stroke-width="3" opacity="0"/>
-      <circle class="gl-dot" cx="${last.x}" cy="${last.y}" r="10" fill="${cor}" opacity="0"/>
+      <circle class="gl-dot" cx="${last.x}" cy="${last.y}" r="10" fill="${cor}" opacity="${semAnim ? 1 : 0}"/>
     </svg>
     <div class="gl-xaxis">${labelsHtml}</div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

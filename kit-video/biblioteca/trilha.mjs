@@ -146,7 +146,7 @@ export function resolverCaminhoTrilha(src, kitDir = process.cwd()) {
 }
 
 export function medirDuracaoFaixa(arquivoAbs) {
-  if (!arquivoAbs || !fs.existsSync(arquivoAbs)) return 120;
+  if (!arquivoAbs || !fs.existsSync(arquivoAbs)) return null;
   if (durArquivoCache.has(arquivoAbs)) return durArquivoCache.get(arquivoAbs);
   try {
     const res = spawnSync(
@@ -154,6 +154,7 @@ export function medirDuracaoFaixa(arquivoAbs) {
       ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", arquivoAbs],
       { encoding: "utf8", timeout: 8000 },
     );
+    if (res.status !== 0 || res.error) return null;
     const val = Number.parseFloat(String(res.stdout ?? "").trim());
     if (Number.isFinite(val) && val > 0) {
       const arred = +val.toFixed(2);
@@ -161,9 +162,9 @@ export function medirDuracaoFaixa(arquivoAbs) {
       return arred;
     }
   } catch {
-    // fallback abaixo
+    return null;
   }
-  return 120;
+  return null;
 }
 
 export function medirLufsFaixa(arquivoAbs, catalogo = null) {
@@ -185,6 +186,7 @@ export function medirLufsFaixa(arquivoAbs, catalogo = null) {
         ["-hide_banner", "-i", arquivoAbs, "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
         { encoding: "utf8", timeout: 20000 },
       );
+      if (res.status !== 0 || res.error) return null;
       const matches = [...String(res.stderr ?? "").matchAll(/I:\s*(-?[\d.]+)\s*LUFS/g)];
       if (matches.length > 0) {
         const lufs = Number.parseFloat(matches[matches.length - 1][1]);
@@ -194,10 +196,10 @@ export function medirLufsFaixa(arquivoAbs, catalogo = null) {
         }
       }
     } catch {
-      // fallback abaixo
+      return null;
     }
   }
-  return -15.5;
+  return null;
 }
 
 /**
@@ -329,24 +331,14 @@ export function prepararTrilhaMixada(
 
   const resolvido = resolverCaminhoTrilha(cfg.src, kitDir);
   if (!resolvido) {
-    if (!executarFfmpeg) {
-      const planoDry = construirPlanoMixagemTrilha(cfg, { durTotal, janelasVoz });
-      return {
-        srcRel: "assets/audio/trilha-dryrun.mp3",
-        absPath: null,
-        dur: planoDry.durAlvo,
-        vol: 1,
-        start: Number.isFinite(cfg.start) ? Number(cfg.start) : 0,
-        plano: planoDry,
-        dryRun: true,
-        cacheHit: false,
-      };
-    }
     return {
       erro: {
         codigo: "TRILHA_INEXISTENTE",
+        cena: "trilha",
         onde: cfg.src,
-        mensagem: `trilha sonora não encontrada no kit nem em /Trilhas Sonoras/: ${cfg.src}`,
+        campo: "trilha.src",
+        mensagem: `trilha sonora não encontrada no kit nem em /Trilhas Sonoras/: "${cfg.src}"`,
+        fix: `verifique o caminho em \`trilha.src\` (coloque o MP3/WAV em \`assets/audio/\` ou informe um caminho válido do acervo)`,
       },
     };
   }
@@ -354,10 +346,39 @@ export function prepararTrilhaMixada(
   const raizTrilhas = resolvido.raizTrilhas || localizarRaizTrilhas(kitDir);
   const mdPath = raizTrilhas ? path.join(raizTrilhas, "comece-lendo-aqui.md") : null;
   const catalogo = carregarCatalogoTrilhas(mdPath);
-  const lufsOrigem = Number.isFinite(cfg.lufsOrigem)
+  const lufsMedido = Number.isFinite(cfg.lufsOrigem)
     ? Number(cfg.lufsOrigem)
     : medirLufsFaixa(resolvido.abs, catalogo);
-  const durOrigem = medirDuracaoFaixa(resolvido.abs);
+  const durMedida = medirDuracaoFaixa(resolvido.abs);
+
+  if (durMedida === null) {
+    return {
+      erro: {
+        codigo: "TRILHA_FFPROBE_ERRO",
+        cena: "trilha",
+        onde: cfg.src,
+        campo: "trilha.src",
+        mensagem: `não foi possível medir a duração da trilha "${cfg.src}" via ffprobe (arquivo corrompido ou ffprobe indisponível)`,
+        fix: `verifique se \`ffprobe\` está no PATH e se "${cfg.src}" é um arquivo de áudio válido`,
+      },
+    };
+  }
+
+  if (lufsMedido === null && executarFfmpeg) {
+    return {
+      erro: {
+        codigo: "TRILHA_LUFS_ERRO",
+        cena: "trilha",
+        onde: cfg.src,
+        campo: "trilha.src",
+        mensagem: `não foi possível medir LUFS da trilha "${cfg.src}" via ffmpeg ebur128`,
+        fix: `verifique se \`ffmpeg\` está funcionando ou informe \`lufsOrigem\` manualmente em \`trilha\``,
+      },
+    };
+  }
+
+  const lufsOrigem = lufsMedido ?? -15.5;
+  const durOrigem = durMedida;
 
   const plano = construirPlanoMixagemTrilha(cfg, {
     durTotal,
@@ -403,6 +424,17 @@ export function prepararTrilhaMixada(
   }
 
   fs.mkdirSync(cacheDir, { recursive: true });
+  const usarScriptFiltro = plano.filtroComplexo.length > 1000 || (plano.temDucking && janelasVoz.length > 8);
+  let scriptPath = null;
+  const filtroArgs = [];
+  if (usarScriptFiltro) {
+    scriptPath = path.join(cacheDir, `fc-${chaveHash}-${process.pid}.txt`);
+    fs.writeFileSync(scriptPath, plano.filtroComplexo, "utf8");
+    filtroArgs.push("-filter_complex_script", scriptPath);
+  } else {
+    filtroArgs.push("-filter_complex", plano.filtroComplexo);
+  }
+
   const args = [
     "-y",
     "-hide_banner",
@@ -410,23 +442,36 @@ export function prepararTrilhaMixada(
     "error",
     "-i",
     resolvido.abs,
-    "-filter_complex",
-    plano.filtroComplexo,
+    ...filtroArgs,
     "-map",
     "[out]",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
     "-c:a",
     "libmp3lame",
     "-b:a",
     "192k",
     dstAbs,
   ];
-  const proc = spawnSync("ffmpeg", args, { encoding: "utf8", timeout: 60000 });
+  let proc;
+  try {
+    proc = spawnSync("ffmpeg", args, { encoding: "utf8", timeout: 60000 });
+  } finally {
+    if (scriptPath && fs.existsSync(scriptPath)) {
+      try { fs.rmSync(scriptPath, { force: true }); } catch {}
+    }
+  }
   if (proc.status !== 0 || !fs.existsSync(dstAbs)) {
     return {
       erro: {
         codigo: "TRILHA_FFMPEG_ERRO",
+        cena: "trilha",
         onde: cfg.src,
+        campo: "trilha.src",
         mensagem: `falha ao mixar trilha "${cfg.src}": ${String(proc.stderr || proc.error?.message || "erro desconhecido").trim()}`,
+        fix: `verifique se o arquivo de trilha é válido e se \`ffmpeg\` suporta \`libmp3lame\``,
       },
     };
   }

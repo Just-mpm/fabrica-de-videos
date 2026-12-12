@@ -4,6 +4,7 @@ import { registrarCaixa, larguraDe, LINHA_TOM } from "../medidas.mjs";
 
 export const contrato = {
   nome: "texto",
+  camada: "core",
   funcao: "texto de apoio em quatro tons: body (corpo), lead (frase de destaque), mono (código/rótulo) e small (legenda)",
   usa: "texto, tom, tamanho, cor, destaques, anim, at, x, y, w, lineHeight, maiusculas, alinhamento",
   naoFaz: "texto de mais de 3 linhas no tom lead; para isso use cartao",

@@ -8,7 +8,7 @@
    Com paralaxe suave sincronizada na timeline GSAP.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "camada-profunda",
@@ -40,6 +40,7 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -54,7 +55,7 @@ export function montar(p = {}) {
   const ribSize = vertical ? 38 : 46;
 
   const html = `
-  <div id="${uid}" class="cp-stage" style="${boxStyle}" data-layout-allow-overflow>
+  <div id="${uid}"${idAttr(p)} class="cp-stage" style="${boxStyle}" data-layout-allow-overflow>
     <div class="cp-bg" data-layout-ignore>
       ${fundo ? `<img src="${fundo}" alt="" class="cp-bg-img"/>` : '<div class="cp-bg-fallback"></div>'}
       <div class="cp-bg-glow" style="background:radial-gradient(55% 65% at 50% 46%, ${brilho} 0%, transparent 72%)"></div>
@@ -71,7 +72,9 @@ export function montar(p = {}) {
     ${textoFrente ? `<div class="cp-ribbon editorial-serif" style="bottom:${ribBot};font-size:${ribSize}px"><span>${esc(textoFrente)}</span></div>` : ""}
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

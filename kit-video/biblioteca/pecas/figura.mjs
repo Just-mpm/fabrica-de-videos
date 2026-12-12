@@ -4,8 +4,9 @@ import { entrada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "figura",
+  camada: "core",
   funcao: "o personagem do canal recortado, em qualquer ponto do quadro",
-  usa: "pose, lado, x, y, altura, largura, bottom, pad, at, anim",
+  usa: "pose, lado, x, y, altura, largura, bottom, pad, espelhar, at, anim",
   naoFaz: "pose que não existe (o build falha e lista as válidas)",
 };
 

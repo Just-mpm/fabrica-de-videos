@@ -23,10 +23,10 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    jornal = "DIÁRIO DA CIÊNCIA",
-    data = "OUTUBRO · 1879",
-    manchete = "A LUZ ELÉTRICA",
-    destaque = "MUDARIA TUDO PARA SEMPRE",
+    jornal = "",
+    data = "",
+    manchete = "",
+    destaque = "",
     corMarca = "rgba(242, 185, 65, 0.78)",
     corTextoMarca = "#1f1914",
     nota = "",
@@ -38,6 +38,10 @@ export function montar(p = {}) {
     notaAt = 1.6,
     anim = "focoIn",
   } = p;
+
+  if (!String(manchete).trim()) {
+    throw new Error('recorte-jornal: falta `manchete` (ex.: manchete: "IA PASSA NO EXAME")');
+  }
 
   const estilo = [];
   if (posicionada(p)) estilo.push("position:absolute", caixa({ ...p, w }));

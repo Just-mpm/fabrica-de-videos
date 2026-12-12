@@ -4,10 +4,11 @@
    fundo, rótulo editorial e subtítulo — responsivo 16:9 e 9:16.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "numero-impacto",
+  camada: "core",
   funcao: "grande número estatístico animado com halo luminoso, prefixo/sufixo, rótulo e subtítulo",
   usa: "de, valor, prefixo, sufixo, rotulo, sub, cor, tamanho, x, y, w, h, at, dur",
   naoFaz: "não usar para textos longos; pensado para 1 dado central de alto impacto",
@@ -25,10 +26,10 @@ function esc(s) {
 export function montar(p = {}) {
   const {
     de = 0,
-    valor = 1000000,
-    prefixo = "+",
+    valor = null,
+    prefixo = "",
     sufixo = "",
-    rotulo = "HORAS SEM APAGAR",
+    rotulo = "",
     sub = "",
     cor = "var(--cyan)",
     tamanho = null,
@@ -37,6 +38,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (valor == null || !Number.isFinite(Number(valor))) {
+    throw new Error("numero-impacto: falta `valor` numérico (ex.: valor: 95)");
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -46,20 +52,26 @@ export function montar(p = {}) {
     ? `position:absolute;${caixa(p)}`
     : `position:absolute;left:0;top:0;width:${W}px;height:${H}px`;
 
+  const valorSpan = semAnim
+    ? `<span class="ni-val">${Number(valor).toLocaleString("pt-BR")}</span>`
+    : `<span class="ni-val" data-at="${at}" data-anim="count" data-from="${Number(de)}" data-to="${Number(valor)}" data-dur="${Number(dur)}">${Number(de)}</span>`;
+
   const html = `
-  <div id="${uid}" class="ni-wrap" style="${boxStyle}">
-    <div class="ni-halo" style="background:radial-gradient(circle, ${cor} 0%, transparent 68%)" data-layout-ignore></div>
-    <div class="ni-ring" style="border-color:${cor}" data-layout-ignore></div>
+  <div id="${uid}"${idAttr(p)} class="ni-wrap" style="${boxStyle}">
+    <div class="ni-halo" style="background:radial-gradient(circle, ${cor} 0%, transparent 68%)${semAnim ? ";opacity:0.26" : ""}" data-layout-ignore></div>
+    <div class="ni-ring" style="border-color:${cor}${semAnim ? ";opacity:0.35" : ""}" data-layout-ignore></div>
     <div class="ni-content">
       ${rotulo ? `<div class="ni-label t-body" style="color:${cor}">${esc(rotulo)}</div>` : ""}
       <div class="ni-number t-display" style="font-size:${fontSize}px">
-        ${prefixo ? `<span class="ni-affix">${esc(prefixo)}</span>` : ""}<span class="ni-val" data-at="${at}" data-anim="count" data-from="${Number(de)}" data-to="${Number(valor)}" data-dur="${Number(dur)}">${Number(de)}</span>${sufixo ? `<span class="ni-affix">${esc(sufixo)}</span>` : ""}
+        ${prefixo ? `<span class="ni-affix">${esc(prefixo)}</span>` : ""}${valorSpan}${sufixo ? `<span class="ni-affix">${esc(sufixo)}</span>` : ""}
       </div>
       ${sub ? `<div class="ni-sub t-body">${esc(sub)}</div>` : ""}
     </div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

@@ -2,7 +2,7 @@
 /* ============================================================
    GERADOR DE ESQUELETO DE VÍDEO — KIT-VIDEO v5
    Uso (dentro de `kit-video/`):
-     node ferramentas/novo-video.mjs <slug> [--formato 16:9|9:16] [--mundo documentario|financas|ciencia|noir-tech|kinetic-pop|quadro-branco|retro]
+     node ferramentas/novo-video.mjs <slug> [--formato 16:9|9:16] [--mundo documentario|financas|ciencia|noir-tech|kinetic-pop|quadro-branco|retro|claro-tech]
 
    Cria:
      - `../videos/<slug>/` (pasta de entrega do vídeo)
@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PRESETS_CINEMA } from "../biblioteca/presets-cinema.mjs";
+import { sugerirMaisProximo } from "../motor/validar.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KIT_DIR = path.resolve(__dirname, "..");
@@ -26,7 +27,15 @@ export function gerarEsqueletoMontagem({ slug, formato = "16:9", mundo = "docume
   if (!slugLimpo) throw new Error("novo-video: informe um slug válido (ex: meu-video)");
 
   const fmt = formato === "9:16" ? "9:16" : "16:9";
-  const preset = PRESETS_CINEMA[mundo] ? mundo : "documentario";
+  const mundosValidos = Object.keys(PRESETS_CINEMA);
+  if (!PRESETS_CINEMA[mundo]) {
+    const sug = sugerirMaisProximo(mundo, mundosValidos);
+    const dica = sug ? ` — você quis dizer "${sug}"?` : "";
+    throw new Error(
+      `novo-video: mundo "${mundo}" inválido${dica}. Mundos válidos: ${mundosValidos.join(", ")}`,
+    );
+  }
+  const preset = mundo;
   const tit = titulo || slugLimpo.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
   const blocoLegenda =
@@ -102,6 +111,11 @@ export default {
             tipo: "grafico-linha",
             titulo: "IMPACTO",
             variacao: "+240%",
+            pontos: [
+              { rotulo: "Antes", valor: 25 },
+              { rotulo: "Meio", valor: 58 },
+              { rotulo: "Depois", valor: 92 },
+            ],
           },
         ],
       },
@@ -162,7 +176,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
 
   if (!slug) {
-    console.error("Uso: node ferramentas/novo-video.mjs <slug> [--formato 16:9|9:16] [--mundo documentario|financas|ciencia|noir-tech|kinetic-pop|quadro-branco|retro]");
+    console.error(`Uso: node ferramentas/novo-video.mjs <slug> [--formato 16:9|9:16] [--mundo ${Object.keys(PRESETS_CINEMA).join("|")}]`);
     process.exit(1);
   }
 

@@ -77,22 +77,85 @@ function limparSujeiraHf(dirAlvo, { preservarTmp = false } = {}) {
   }
 }
 
+function extrairAssetsReferenciadosDir(srcDir) {
+  const refs = new Set();
+  const textos = [];
+  const idx = path.join(srcDir, "index.html");
+  if (fs.existsSync(idx)) textos.push(fs.readFileSync(idx, "utf8"));
+  const compDir = path.join(srcDir, "compositions");
+  if (fs.existsSync(compDir)) {
+    for (const f of fs.readdirSync(compDir)) {
+      if (f.endsWith(".html")) {
+        textos.push(fs.readFileSync(path.join(compDir, f), "utf8"));
+      }
+    }
+  }
+  const re = /(?:src|href|url)\s*(?:=|\()\s*["']?(assets\/[^"'()\s>]+)/gi;
+  for (const txt of textos) {
+    let m;
+    while ((m = re.exec(txt)) !== null) {
+      const limpo = m[1].split(/[?#]/)[0];
+      if (limpo && !limpo.includes("..")) refs.add(limpo);
+    }
+  }
+  return refs;
+}
+
+function copiarPasta(srcDir, dstDir) {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const ent of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const sp = path.join(srcDir, ent.name);
+    const dp = path.join(dstDir, ent.name);
+    if (ent.isDirectory()) copiarPasta(sp, dp);
+    else fs.copyFileSync(sp, dp);
+  }
+}
+
 function copiarSeNecessario(srcDir, dstDir) {
   fs.rmSync(dstDir, { recursive: true, force: true });
   fs.mkdirSync(dstDir, { recursive: true });
 
-  const ignorar = new Set([".hf-tmp", ".hyperframes", "node_modules", ".git", "work", "output"]);
-  const copiar = (s, d) => {
-    fs.mkdirSync(d, { recursive: true });
-    for (const ent of fs.readdirSync(s, { withFileTypes: true })) {
-      if (ignorar.has(ent.name)) continue;
-      const sp = path.join(s, ent.name);
-      const dp = path.join(d, ent.name);
-      if (ent.isDirectory()) copiar(sp, dp);
-      else fs.copyFileSync(sp, dp);
+  // Copia apenas index.html, compositions/, base de assets (film.css, lib, fonts) e os assets efetivamente referenciados
+  const idxSrc = path.join(srcDir, "index.html");
+  if (fs.existsSync(idxSrc)) {
+    fs.copyFileSync(idxSrc, path.join(dstDir, "index.html"));
+  }
+  copiarPasta(path.join(srcDir, "compositions"), path.join(dstDir, "compositions"));
+
+  const baseObrigatoria = [
+    "assets/film.css",
+    "assets/lib/gsap.min.js",
+    "assets/lib/kit-motor.js",
+  ];
+  for (const rel of baseObrigatoria) {
+    const sp = path.join(srcDir, rel);
+    const dp = path.join(dstDir, rel);
+    if (fs.existsSync(sp)) {
+      fs.mkdirSync(path.dirname(dp), { recursive: true });
+      fs.copyFileSync(sp, dp);
     }
-  };
-  copiar(srcDir, dstDir);
+  }
+  copiarPasta(path.join(srcDir, "assets", "fonts"), path.join(dstDir, "assets", "fonts"));
+
+  const refs = extrairAssetsReferenciadosDir(srcDir);
+  for (const rel of refs) {
+    const sp = path.join(srcDir, rel);
+    const dp = path.join(dstDir, rel);
+    if (fs.existsSync(sp) && fs.statSync(sp).isFile()) {
+      fs.mkdirSync(path.dirname(dp), { recursive: true });
+      fs.copyFileSync(sp, dp);
+    }
+  }
+}
+
+export function resolverTimeoutMs(subcmd, timeoutSeg = null, env = process.env) {
+  if (Number.isFinite(timeoutSeg) && timeoutSeg > 0) return Math.round(timeoutSeg * 1000);
+  const envMs = Number(env.HF_TIMEOUT_MS);
+  if (Number.isFinite(envMs) && envMs > 0) return envMs;
+  if (subcmd === "preview") return undefined;
+  if (subcmd === "render") return 900_000; // 15 min
+  return 180_000; // 3 min para lint / check / snapshot
 }
 
 function main() {
@@ -109,9 +172,15 @@ function main() {
   let dirAlvo = KIT_DIR;
   let flags = [];
   let pediuStaging = false;
-  for (const item of resto) {
+  let timeoutSeg = null;
+  for (let i = 0; i < resto.length; i += 1) {
+    const item = resto[i];
     if (item === "--staging") {
       pediuStaging = true;
+    } else if (item === "--timeout" && resto[i + 1]) {
+      timeoutSeg = Number(resto[++i]);
+    } else if (item.startsWith("--timeout=")) {
+      timeoutSeg = Number(item.slice("--timeout=".length));
     } else {
       flags.push(item);
     }
@@ -150,13 +219,19 @@ function main() {
 
   const { cmd, prefixArgs, shell } = localizarBinarioHyperframes(KIT_DIR);
   const finalArgs = [...prefixArgs, subcmd, dirExec, ...flags];
+  const timeoutMs = resolverTimeoutMs(subcmd, timeoutSeg);
 
   const proc = spawnSync(cmd, finalArgs, {
     stdio: "inherit",
     cwd: KIT_DIR,
     env: process.env,
     shell,
+    ...(timeoutMs ? { timeout: timeoutMs } : {}),
   });
+
+  if (proc.error?.code === "ETIMEDOUT") {
+    console.error(`[hf] ERRO: comando "${subcmd}" excedeu o timeout de ${Math.round(timeoutMs / 1000)}s (ajuste com --timeout <seg> ou HF_TIMEOUT_MS).`);
+  }
 
   // Limpeza garantida dentro do diretório do kit (preserva .hf-tmp se snapshot --keep sem staging)
   if (ehKitDir) {

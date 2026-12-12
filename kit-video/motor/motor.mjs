@@ -101,7 +101,7 @@ export function envolverComposicao({
       const W = ${Math.round(W)};
       const H = ${Math.round(H)};
       window.__timelines = window.__timelines || {};
-      window.__timelines['${id}'] = window.__kitMotor(S, { dur, W, H }, (S, tl) => {
+      window.__timelines['${id}'] = window.__kitMotor(S, { id: '${id}', dur, W, H }, (S, tl) => {
 ${script}
       });
     })();
@@ -110,7 +110,7 @@ ${script}
     (() => {
       const S = document.getElementById('root');
       window.__timelines = window.__timelines || {};
-      window.__timelines['${id}'] = window.__kitMotor(S, { dur: ${fmtSec(dur)}, W: ${Math.round(W)}, H: ${Math.round(H)} });
+      window.__timelines['${id}'] = window.__kitMotor(S, { id: '${id}', dur: ${fmtSec(dur)}, W: ${Math.round(W)}, H: ${Math.round(H)} });
     })();
   </script>`;
 
@@ -170,19 +170,41 @@ export function gerarIndexHtml({
   const faixaLegenda = overlaysLegenda.length ? proxFaixa : null;
   if (overlaysLegenda.length) proxFaixa += 1;
 
-  // Áudios principais (voz, trilha, etc.): respeita lane quando explícito e livre, senão aloca nova faixa
+  // Áudios principais (voz, trilha, etc.):
+  // - Clipes com `lane` explícito recebem faixa dedicada respeitando o lane pedido
+  // - Clipes sem `lane` são empacotados em faixas mínimas sem sobreposição (como SFX)
   const faixasUsadasAudio = new Set();
-  const audiosComFaixa = audios.map((a) => {
-    let faixa = proxFaixa;
-    if (Number.isInteger(a.lane) && a.lane >= proxFaixa && !faixasUsadasAudio.has(a.lane)) {
-      faixa = a.lane;
-    } else {
-      while (faixasUsadasAudio.has(faixa)) faixa += 1;
-    }
+  const audiosComLane = [];
+  const audiosSemLane = [];
+  audios.forEach((a, idx) => {
+    if (Number.isInteger(a.lane)) audiosComLane.push({ a, idx });
+    else audiosSemLane.push({ a, idx });
+  });
+
+  const audiosComFaixaMap = new Map();
+  for (const { a, idx } of audiosComLane) {
+    let faixa = a.lane >= proxFaixa && !faixasUsadasAudio.has(a.lane) ? a.lane : proxFaixa;
+    while (faixasUsadasAudio.has(faixa)) faixa += 1;
     faixasUsadasAudio.add(faixa);
     if (faixa >= proxFaixa) proxFaixa = faixa + 1;
-    return { ...a, trackIndex: faixa };
-  });
+    audiosComFaixaMap.set(idx, { ...a, trackIndex: faixa });
+  }
+
+  if (audiosSemLane.length) {
+    const packAud = empacotarEmFaixas(
+      audiosSemLane.map((x) => x.a),
+      proxFaixa,
+      0.04,
+    );
+    audiosSemLane.forEach(({ a, idx }, subIdx) => {
+      const faixa = packAud.faixaDe(subIdx);
+      faixasUsadasAudio.add(faixa);
+      audiosComFaixaMap.set(idx, { ...a, trackIndex: faixa });
+    });
+    proxFaixa = packAud.proximaFaixa;
+  }
+
+  const audiosComFaixa = audios.map((_, idx) => audiosComFaixaMap.get(idx));
 
   // SFX empacotados em faixas mínimas sem sobreposição
   const packSfx = sfx.length
@@ -207,10 +229,22 @@ export function gerarIndexHtml({
     );
   });
 
-  // 3. Overlays gráficos
+  // 3. Overlays gráficos (z-index semântico: rabisco/carimbo/faísca < HUD < cinema-look < legenda < marca)
+  const Z_OVERLAY = {
+    rabisco: 45,
+    carimbo: 46,
+    faisca: 47,
+    "barra-progresso": 50,
+    "trilha-capitulos": 51,
+    "baralho-hud": 51,
+    "dock-hud": 51,
+    canto: 52,
+    "cinema-look": 55,
+    marca: 70,
+  };
   overlaysGraficos.forEach((ov, idx) => {
     const faixa = packOvGraf.faixaDe(idx);
-    const zIndex = ov.nome === "marca" ? 70 : 40 + (idx % 15);
+    const zIndex = Z_OVERLAY[ov.nome] ?? 42 + (idx % 10);
     linhasHosts.push(
       `    <div id="${escapeAttr(ov.id)}" class="clip" data-composition-id="${escapeAttr(ov.id)}" data-composition-src="compositions/${escapeAttr(ov.id)}.html" data-start="${fmtSec(ov.em)}" data-duration="${fmtSec(ov.dur)}" data-track-index="${faixa}" data-track-kind="graphics" data-width="${W}" data-height="${H}" style="z-index:${zIndex}"></div>`,
     );

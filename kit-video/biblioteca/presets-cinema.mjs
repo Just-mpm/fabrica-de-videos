@@ -10,6 +10,8 @@
      };
    ============================================================ */
 
+import { sugerirMaisProximo } from "../motor/validar.mjs";
+
 export const PRESETS_CINEMA = {
   documentario: (formato = "16:9") => ({
     tema: "editorial",
@@ -93,11 +95,25 @@ export const PRESETS_CINEMA = {
   }),
 };
 
+export const ALIASES_PRESETS_CINEMA = {
+  editorial: "documentario",
+  "noir-luz": "noir-tech",
+  noir: "noir-tech",
+  kinetic: "kinetic-pop",
+  claro: "claro-tech",
+  branco: "quadro-branco",
+  padrao: "documentario",
+};
+
 export function presetCinema(nome = "documentario", formato = "16:9", overrides = {}) {
-  const fn = PRESETS_CINEMA[nome];
+  const chave = ALIASES_PRESETS_CINEMA[nome] || nome;
+  const fn = PRESETS_CINEMA[chave];
   if (!fn) {
+    const candidatos = [...Object.keys(PRESETS_CINEMA), ...Object.keys(ALIASES_PRESETS_CINEMA)];
+    const sug = sugerirMaisProximo(nome, candidatos, 3);
+    const dica = sug ? ` — você quis dizer "${sug}"?` : "";
     throw new Error(
-      `presetCinema: "${nome}" não existe — use: ${Object.keys(PRESETS_CINEMA).join(", ")}`,
+      `presetCinema: "${nome}" não existe${dica} Use: ${Object.keys(PRESETS_CINEMA).join(", ")}`,
     );
   }
   const base = fn(formato);

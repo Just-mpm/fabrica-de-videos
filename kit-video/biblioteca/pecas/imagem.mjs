@@ -2,6 +2,7 @@ import { entrada, envolver, px } from "./base.mjs";
 
 export const contrato = {
   nome: "imagem",
+  camada: "core",
   funcao: "imagem solta no quadro: logomarca, captura de tela, arte de outro vídeo",
   usa: "src, w, h, raio, borda, sombra, ajustar, x, y, at, anim",
   naoFaz: "objeto do canal desenhado à mão (isso é peça própria com PNG em assets/desenhos)",

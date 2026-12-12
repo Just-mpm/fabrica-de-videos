@@ -5,10 +5,11 @@
    luminoso e rótulo editorial destacando o detalhe.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "spotlight-foto",
+  camada: "core",
   funcao: "destaca um detalhe específico de uma foto com holofote circular, zoom suave e rótulo editorial",
   usa: "src, focoX, focoY, raio, rotulo, sub, cor, x, y, w, h, at, dur",
   naoFaz: "não usar sem imagem `src`",
@@ -29,7 +30,7 @@ export function montar(p = {}) {
     focoX = 50,
     focoY = 46,
     raio = 165,
-    rotulo = "Detalhe em foco",
+    rotulo = "",
     sub = "",
     cor = "var(--cyan)",
     at = 0.2,
@@ -37,12 +38,21 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!String(src).trim()) {
+    throw new Error('spotlight-foto: falta `src` (caminho da foto)');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
   const uid = `sf-${++seq}`;
-  const fx = Math.max(15, Math.min(85, Number(focoX) || 50));
-  const fy = Math.max(18, Math.min(82, Number(focoY) || 46));
+  const fxRaw = Number(focoX);
+  const fyRaw = Number(focoY);
+  const fxNorm = Number.isFinite(fxRaw) ? (fxRaw > 0 && fxRaw <= 1 ? fxRaw * 100 : fxRaw) : 50;
+  const fyNorm = Number.isFinite(fyRaw) ? (fyRaw > 0 && fyRaw <= 1 ? fyRaw * 100 : fyRaw) : 46;
+  const fx = Math.max(15, Math.min(85, fxNorm));
+  const fy = Math.max(18, Math.min(82, fyNorm));
   const r = Math.max(90, Math.min(280, Number(raio) || 165));
   const boxStyle = posicionada(p)
     ? `position:absolute;${caixa(p)}`
@@ -55,9 +65,9 @@ export function montar(p = {}) {
       : `right:calc(${100 - fx}% + ${r + 36}px);top:calc(${fy}% - 44px);text-align:right;`;
 
   const html = `
-  <div id="${uid}" class="sf-wrap" style="${boxStyle}" data-layout-allow-overflow>
+  <div id="${uid}"${idAttr(p)} class="sf-wrap" style="${boxStyle}" data-layout-allow-overflow>
     <div class="sf-photo" data-layout-ignore>
-      ${src ? `<img src="${src}" alt="" class="sf-img"/>` : '<div class="sf-empty"></div>'}
+      <img src="${src}" alt="" class="sf-img"/>
     </div>
     <div class="sf-shade" style="background:radial-gradient(circle ${r}px at ${fx}% ${fy}%, transparent 0%, transparent 78%, rgba(4,6,12,0.82) 100%)" data-layout-ignore></div>
     <div class="sf-ring" style="left:${fx}%;top:${fy}%;width:${r * 2}px;height:${r * 2}px;margin:-${r}px 0 0 -${r}px;border-color:${cor}" data-layout-ignore></div>
@@ -71,7 +81,9 @@ export function montar(p = {}) {
     }
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

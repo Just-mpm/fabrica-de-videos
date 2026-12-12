@@ -2,13 +2,41 @@
 
 > **Regra de ouro — o kit é ponto de partida, nunca limite:** use as peças, poses e cenas prontas para ganhar velocidade e manter a identidade do canal, mas **nunca se restrinja ao catálogo**. Sempre que a história pedir algo melhor ou mais expressivo, crie livremente novas imagens, cenários, personagens, poses, peças (`biblioteca/pecas/`) ou cenas sob medida (`custom` + GSAP). O que existe se compõe; o que eleva o vídeo se cria.
 
-Leia isto antes de mexer em qualquer cena, peça ou montagem.
-O catálogo gerado (`biblioteca/CATALOGO.md`) é a versão que o build mantém atualizada; este arquivo é o mapa e as regras.
-
-> **Para criar uma peça nova, o passo a passo está em [`COMO-CRIAR.md`](COMO-CRIAR.md).**
-> Este arquivo diz **o que existe**; aquele diz **como fazer**.
+> **Resumo rápido de 1 página (Golden Path v5, 5 layouts, 25 peças core e comandos):** leia [`GUIA-IA.md`](GUIA-IA.md) primeiro.
+> **Para criar uma peça nova:** veja [`COMO-CRIAR.md`](COMO-CRIAR.md).
+> **Catálogo vivo (gerado no build):** [`biblioteca/CATALOGO.md`](biblioteca/CATALOGO.md).
 
 **Sobre a narração:** a voz padrão é a voz padrão do MCP de gerar TTS. Pode ajustar o estilo para encaixar melhor, mas a voz não muda sem o usuário pedir.
+
+---
+
+## Golden Path v5 (Comece por aqui — Zero `x`/`y`)
+
+```js
+import { presetCinema } from "../biblioteca/presets-cinema.mjs";
+
+export default {
+  ...presetCinema("documentario", "16:9"), // mundos: documentario, noir-tech, kinetic-pop, financas, ciencia, quadro-branco, retro, claro-tech (ou aliases: editorial, noir-luz, kinetic)
+  titulo: "Nome do vídeo",
+  slug: "nome-do-video",
+  formato: "16:9", // ou "9:16"
+  fala: [{ json: "montagem/fala-nome-do-video.json", em: 0 }],
+  audio: [{ id: "vo-01", src: "assets/audio/01-gancho.wav", start: 0, vol: 1.2, lane: 2 }],
+  cenas: [
+    { id: "c01-gancho", bloco: "livre", dur: 5, valores: { layout: "palco", pecas: [
+      { tipo: "fala-cinetica", texto: "O método **simples** e *direto* para ~~chutar~~ testar", at: 0.2 },
+    ] } },
+  ],
+};
+```
+
+Valide em 3 comandos:
+
+```powershell
+node motor\build.mjs montagem\<slug>.mjs --strict
+node ferramentas\auditar.mjs montagem\<slug>.mjs
+node motor\hf.mjs check
+```
 
 ---
 
@@ -22,10 +50,10 @@ biblioteca/
   cenas/livre.mjs     ← cena 2D ágil no quadro fixo (peças posicionadas)
   cenas/canvas.mjs    ← cena 2.5D / Infinite Canvas (estações, conectores SVG, câmera 3D)
   cenas/custom.mjs    ← escape hatch: composição HTML/CSS/GSAP sob medida
-  pecas/*.mjs         ← 74 peças: 53 clássicas + 21 cinematográficas v4/v5 (inclui `fim`)
-  transicoes/*.mjs    ← 12 transições (5 clássicas + 7 cinema: chicote, explosao-forma, fita-corte, zoom-corte, flash-luz, rasgo, persiana)
-  overlays/*.mjs      ← 8 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca, legenda, cinema-look)
-  presets-cinema.mjs  ← presets de 1 linha para os 7 mundos cinematográficos (`presetCinema`)
+  pecas/*.mjs         ← 80 peças: 25 core em GUIA-IA.md + 55 especializadas (inclui `fim`)
+  transicoes/*.mjs    ← 13 transições (5 clássicas + 8 cinema: chicote, explosao-forma, fita-corte, zoom-corte, flash-luz, rasgo, persiana, flash-tema)
+  overlays/*.mjs      ← 9 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca, legenda, cinema-look, trilha-capitulos)
+  presets-cinema.mjs  ← presets de 1 linha para os 8 mundos cinematográficos (`presetCinema`)
   trilha.mjs          ← mixagem determinística de trilha sonora (LUFS, ducking, loop crossfade, fades)
   som.mjs             ← nível de cada efeito medido do arquivo (não chutado)
   personagem.mjs      ← fichário das poses do personagem
@@ -37,7 +65,8 @@ assets/               ← film.css, fontes, personagem, desenhos, SFX, áudio
   imagens/            ← imagem solta (captura, arte de outro vídeo)
   audio/              ← narração e trilha (vazio no template)
   sfx/                ← efeitos sonoros do kit
-motor/                ← compilar.mjs, motor.mjs, build.mjs, hf.mjs, medir-alvo.mjs (protegido contra limpeza de snapshot)
+motor/                ← compilar.mjs, validar.mjs, motor.mjs, build.mjs, hf.mjs, medir-alvo.mjs (protegido contra limpeza de snapshot)
+GUIA-IA.md            ← guia de 1 página (Golden Path v5, 5 layouts, 25 peças core e comandos)
 AGENTS.md             ← este mapa (o que existe e as regras)
 COMO-CRIAR.md         ← como criar peça, testar e não quebrar o resto
 ```
@@ -74,7 +103,7 @@ O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponív
 
 | Já vem pronto | Você coloca |
 | --- | --- |
-| 53 peças, 5 transições, 7 overlays | poses do seu personagem (`assets/personagem/`) |
+| 80 peças (25 core + 55 especializadas), 13 transições, 9 overlays | poses do seu personagem (`assets/personagem/`) |
 | `film.css` com a paleta padrão | sua logomarca (`assets/logomarca.png`) |
 | fontes (Montserrat, Nunito, JetBrains Mono) | sua narração (`assets/audio/`) e sua trilha |
 | 15 efeitos sonoros + 7 do acervo | capturas de tela dos seus vídeos (`assets/imagens/`) |

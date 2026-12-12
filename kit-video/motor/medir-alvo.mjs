@@ -141,19 +141,38 @@ export function tentarMedirPecaEstatica(cenaObj, alvoNorm, { W = 1920, H = 1080 
 
 /**
  * Localiza o executável Chromium headless instalado pelo HyperFrames ou pelo sistema.
+ * Suporta Windows (`.exe` + caminhos padrão) e Linux/macOS.
  */
-export function localizarChromeHeadless() {
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
-    return process.env.CHROME_PATH;
+export function localizarChromeHeadless({
+  platform = process.platform,
+  env = process.env,
+  homedir = os.homedir(),
+  basesExtras = [],
+} = {}) {
+  if (env.CHROME_PATH && fs.existsSync(env.CHROME_PATH)) {
+    return env.CHROME_PATH;
   }
 
+  const isWin = platform === "win32";
+  const nomesBin = isWin
+    ? new Set(["chrome-headless-shell.exe", "chrome.exe", "chromium.exe"])
+    : new Set(["chrome-headless-shell", "chrome", "chromium"]);
+
   const bases = [
-    path.join(os.homedir(), ".cache", "hyperframes", "chrome"),
-    "/root/.cache/hyperframes/chrome",
+    ...basesExtras,
+    path.join(homedir, ".cache", "hyperframes", "chrome"),
+    ...(isWin
+      ? [
+          path.join(env.LOCALAPPDATA || path.join(homedir, "AppData", "Local"), "hyperframes", "chrome"),
+          path.join(env.USERPROFILE || homedir, ".cache", "hyperframes", "chrome"),
+        ]
+      : ["/root/.cache/hyperframes/chrome"]),
   ];
 
+  const vistos = new Set();
   for (const base of bases) {
-    if (!fs.existsSync(base)) continue;
+    if (!base || vistos.has(base) || !fs.existsSync(base)) continue;
+    vistos.add(base);
     const fila = [base];
     while (fila.length) {
       const dir = fila.shift();
@@ -167,11 +186,8 @@ export function localizarChromeHeadless() {
         const full = path.join(dir, ent.name);
         if (ent.isDirectory()) {
           fila.push(full);
-        } else if (
-          ent.name === "chrome-headless-shell" ||
-          ent.name === "chrome" ||
-          ent.name === "chromium"
-        ) {
+        } else if (nomesBin.has(isWin ? ent.name.toLowerCase() : ent.name)) {
+          if (isWin) return full;
           try {
             fs.accessSync(full, fs.constants.X_OK);
             return full;
@@ -183,8 +199,23 @@ export function localizarChromeHeadless() {
     }
   }
 
-  for (const sys of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"]) {
-    if (fs.existsSync(sys)) return sys;
+  const candidatosSistema = isWin
+    ? [
+        path.join(env.PROGRAMFILES || "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
+        path.join(env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)", "Google", "Chrome", "Application", "chrome.exe"),
+        path.join(env.LOCALAPPDATA || path.join(homedir, "AppData", "Local"), "Google", "Chrome", "Application", "chrome.exe"),
+        path.join(env.PROGRAMFILES || "C:\\Program Files", "Microsoft", "Edge", "Application", "msedge.exe"),
+        path.join(env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)", "Microsoft", "Edge", "Application", "msedge.exe"),
+      ]
+    : [
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+        "/usr/bin/google-chrome",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      ];
+
+  for (const sys of candidatosSistema) {
+    if (sys && fs.existsSync(sys)) return sys;
   }
   return null;
 }

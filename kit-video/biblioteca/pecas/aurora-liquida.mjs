@@ -5,7 +5,7 @@
    revelam texto/conceito com profundidade atmosférica.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "aurora-liquida",
@@ -25,7 +25,7 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    texto = "Pensamento em movimento",
+    texto = "",
     sub = "",
     cores = ["#3b82f6", "#ec4899", "#00d4ff"],
     tamanho = 76,
@@ -34,6 +34,7 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -47,19 +48,25 @@ export function montar(p = {}) {
     : `position:absolute;left:0;top:0;width:${W}px;height:${H}px`;
 
   const html = `
-  <div id="${uid}" class="al-wrap" style="${boxStyle}" data-layout-allow-overflow>
+  <div id="${uid}"${idAttr(p)} class="al-wrap" style="${boxStyle}" data-layout-allow-overflow>
     <div class="al-stage" data-layout-ignore>
       <div class="al-orb al-orb-1" style="background:radial-gradient(circle, ${c1} 0%, transparent 70%)"></div>
       <div class="al-orb al-orb-2" style="background:radial-gradient(circle, ${c2} 0%, transparent 70%)"></div>
       <div class="al-orb al-orb-3" style="background:radial-gradient(circle, ${c3} 0%, transparent 70%)"></div>
     </div>
-    <div class="al-copy">
-      <div class="al-title t-display" style="font-size:${tamanho}px">${esc(texto)}</div>
+    ${
+      texto || sub
+        ? `<div class="al-copy">
+      ${texto ? `<div class="al-title t-display" style="font-size:${tamanho}px">${esc(texto)}</div>` : ""}
       ${sub ? `<div class="al-sub t-body">${esc(sub)}</div>` : ""}
-    </div>
+    </div>`
+        : ""
+    }
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {
@@ -70,7 +77,7 @@ export function montar(p = {}) {
         const t0 = ${Number(at)};
         const d = ${Number(dur)};
 
-        tl.set([o1, o2, o3, copy], { opacity: 0 }, 0);
+        tl.set([o1, o2, o3, copy].filter(Boolean), { opacity: 0 }, 0);
         tl.fromTo(o1, { x: -240, y: -90, scale: 0.45, opacity: 0 }, { x: -45, y: -15, scale: 1.15, opacity: 0.9, duration: d * 0.42, ease: 'power3.out' }, t0);
         tl.fromTo(o2, { x: 250, y: 110, scale: 0.4, opacity: 0 }, { x: 55, y: 20, scale: 1.05, opacity: 0.88, duration: d * 0.46, ease: 'power3.out' }, t0 + 0.08);
         tl.fromTo(o3, { x: 20, y: 200, scale: 0.35, opacity: 0 }, { x: 0, y: -35, scale: 1.2, opacity: 0.82, duration: d * 0.5, ease: 'power3.out' }, t0 + 0.14);
@@ -80,7 +87,7 @@ export function montar(p = {}) {
         tl.to(o2, { x: -65, y: -30, scale: 1.18, duration: d * 0.52, ease: 'sine.inOut' }, t0 + d * 0.44);
         tl.to(o3, { x: 35, y: 45, scale: 0.95, duration: d * 0.52, ease: 'sine.inOut' }, t0 + d * 0.44);
 
-        tl.fromTo(copy, { opacity: 0, scale: 0.94, filter: 'blur(12px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: d * 0.36, ease: 'power3.out' }, t0 + d * 0.24);
+        if (copy) tl.fromTo(copy, { opacity: 0, scale: 0.94, filter: 'blur(12px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: d * 0.36, ease: 'power3.out' }, t0 + d * 0.24);
       }
     }`;
 

@@ -7,7 +7,7 @@
    desenhar, inclusive as peças dentro de cartão, linha e grupo.
 
      "as peças que montam"  → "As peças que montam"
-     "IA sem mistério"      → "IA sem mistério"    (já começa com maiúscula)
+     "Canal Exemplo"        → "Canal Exemplo"      (já começa com maiúscula)
      "4 tokens"             → "4 tokens"           (não começa com letra)
      "montar(pagina)"       → "montar(pagina)"     (é código, não é frase)
 
@@ -103,6 +103,32 @@ const PROSA = new Set([
   "credito",
   "tituloJanela",
   "cta",
+  "alerta",
+  "encerrada",
+  "seloPausa",
+  "escudoTexto",
+  "rotuloCima",
+  "rotuloBaixo",
+  "limite",
+  "ruido",
+  "veredito",
+  "regra",
+  "recado",
+  "statusNormal",
+  "statusAlerta",
+  "treino",
+  "senha",
+  "falaIa",
+  "falaVoce",
+  "rotuloAtraso",
+  "etapa",
+  "timestamp",
+  "variacao",
+  "jornal",
+  "destaque",
+  "app",
+  "hora",
+  "valorTexto",
 ]);
 
 /* listas de frases (uma por item) */
@@ -116,6 +142,9 @@ const LISTAS = new Set([
   "grupo",
   "cartoes",
   "fichas",
+  "regras",
+  "opcoes",
+  "marcos",
 ]);
 
 /* peças cujo conteúdo é literal: código não tem maiúscula de frase */

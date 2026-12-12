@@ -5,10 +5,11 @@
    vidro e sombra realista — ideal para tutoriais, apps e IA.
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "tela-device",
+  camada: "core",
   funcao: "mockup 3D cinematográfico de celular ou janela com captura de tela, inclinação suave e reflexo de luz no vidro",
   usa: "modo (janela|celular), titulo, src, legenda, rotY, cor, x, y, w, h, at, dur",
   naoFaz: "não usar backdrop-filter (mantém compatibilidade 3D limpa no Chromium)",
@@ -38,6 +39,7 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const uid = `td-${++seq}`;
@@ -62,19 +64,22 @@ export function montar(p = {}) {
          ${legenda ? `<div class="td-empty-sub t-body">${esc(legenda)}</div>` : ""}
        </div>`;
 
+  const devRotInline = semAnim ? `;transform:rotateY(${Number(rotY)}deg) rotateX(2deg)` : "";
   const html = `
-  <div id="${uid}" class="td-scene" style="${boxStyle}">
-    <div class="td-device ${ehCelular ? "td-phone" : "td-window"}" style="border-color:${cor}">
+  <div id="${uid}"${idAttr(p)} class="td-scene" style="${boxStyle}">
+    <div class="td-device ${ehCelular ? "td-phone" : "td-window"}" style="border-color:${cor}${devRotInline}">
       ${topBar}
       <div class="td-screen">
         ${conteudo}
-        <div class="td-sheen" data-layout-ignore></div>
+        ${semAnim ? "" : '<div class="td-sheen" data-layout-ignore></div>'}
       </div>
     </div>
     ${legenda && src ? `<div class="td-cap t-body">${esc(legenda)}</div>` : ""}
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

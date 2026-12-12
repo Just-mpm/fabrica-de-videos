@@ -4,10 +4,11 @@
    comentários e retenção ("COMENTA A LETRA").
    ============================================================ */
 
-import { envolver, px } from "./base.mjs";
+import { envolver, idAttr, px } from "./base.mjs";
 
 export const contrato = {
   nome: "quiz-comentarios",
+  camada: "core",
   funcao:
     "enquete visual interativa com opções A/B/C em cascata e pílula CTA para comentários antes de uma revelação",
   usa: "pergunta, opcoes [{letra, texto}], cta, cor, at, passo, w, x, y",
@@ -25,13 +26,9 @@ let seqQuiz = 0;
 
 export function montar(p = {}) {
   const {
-    pergunta = "Qual opção faz mais diferença na prática?",
-    opcoes = [
-      { letra: "A", texto: "Primeira opção" },
-      { letra: "B", texto: "Segunda opção" },
-      { letra: "C", texto: "Terceira opção" },
-    ],
-    cta = "COMENTA A LETRA",
+    pergunta = "",
+    opcoes = [],
+    cta = "",
     cor = "var(--cyan)",
     at = 0.2,
     passo = 0.28,
@@ -39,11 +36,16 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  const lista = Array.isArray(opcoes) ? opcoes.slice(0, 4) : [];
+  if (lista.length === 0) {
+    throw new Error('quiz-comentarios: falta `opcoes` (array de `{ letra, texto }` ou strings)');
+  }
+
   seqQuiz += 1;
   const uid = `qz-${seqQuiz}`;
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const atNum = Number.isFinite(Number(at)) ? Number(at) : 0.2;
-  const lista = Array.isArray(opcoes) ? opcoes.slice(0, 4) : [];
 
   const cardsHtml = lista
     .map((op, i) => {
@@ -56,7 +58,7 @@ export function montar(p = {}) {
     })
     .join("");
 
-  const corpo = `<div class="qz-wrap" id="${uid}" style="width:${px(vertical ? Math.min(w, 840) : w)}">
+  const corpo = `<div class="qz-wrap" id="${uid}"${idAttr(p)} style="width:${px(vertical ? Math.min(w, 840) : w)}">
       ${pergunta ? `<div class="qz-perg">${esc(pergunta)}</div>` : ""}
       <div class="qz-grid ${vertical ? "qz-grid-v" : ""}">
         ${cardsHtml}
@@ -66,7 +68,9 @@ export function montar(p = {}) {
 
   const tCta = atNum + 0.35 + lista.length * Number(passo);
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     (() => {
       const root = S.querySelector('#${uid}');
       if (!root) return;

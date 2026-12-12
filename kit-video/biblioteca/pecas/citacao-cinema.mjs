@@ -4,10 +4,11 @@
    principal em destaque e crédito do autor — responsivo 16:9 e 9:16.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "citacao-cinema",
+  camada: "core",
   funcao: "citação ou frase de impacto cinematográfica com aspas sutis, filete de luz crescendo e autor",
   usa: "frase, autor, cor, tamanho, serif, x, y, w, h, at, dur",
   naoFaz: "não usar textos longos de parágrafo inteiro (máx ~22 palavras para manter impacto)",
@@ -24,7 +25,7 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    frase = "Não foi feita para brilhar mais forte. Foi feita para durar.",
+    frase = "",
     autor = "",
     cor = "var(--cyan)",
     tamanho = null,
@@ -34,6 +35,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!String(frase).trim()) {
+    throw new Error('citacao-cinema: falta `frase` (ou `texto`)');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -44,16 +50,18 @@ export function montar(p = {}) {
     : `position:absolute;left:0;top:0;width:${W}px;height:${H}px`;
 
   const html = `
-  <div id="${uid}" class="cc-wrap" style="${boxStyle}">
+  <div id="${uid}"${idAttr(p)} class="cc-wrap" style="${boxStyle}">
     <div class="cc-card" style="max-width:${vertical ? 860 : 1340}px">
-      <div class="cc-mark editorial-serif" style="color:${cor}" data-layout-ignore>“</div>
+      <div class="cc-mark editorial-serif" style="color:${cor}${semAnim ? ";opacity:0.42" : ""}" data-layout-ignore>“</div>
       <div class="cc-line" style="background:linear-gradient(90deg, transparent, ${cor}, transparent)" data-layout-ignore></div>
       <div class="cc-quote ${serif ? "editorial-serif" : "t-display"}" style="font-size:${fontSize}px">${esc(frase)}</div>
       ${autor ? `<div class="cc-author t-body" style="color:${cor}">— ${esc(autor)}</div>` : ""}
     </div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

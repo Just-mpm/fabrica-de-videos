@@ -9,6 +9,7 @@ import { caixa, entrada, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "odometro",
+  camada: "core",
   funcao: "contador mecânico de anos ou números onde cada dígito rola verticalmente na timeline",
   usa: "de, para, rotulo, estilo (papel|escuro), tamanho, x, y, at, dur",
   naoFaz: "não aceita texto longo (pensado para anos ou números de até 6 dígitos)",
@@ -23,14 +24,18 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    de = 1850,
-    para = 1879,
+    de = 0,
+    para = null,
     rotulo = "",
     estilo = "papel",
     tamanho = 112,
     at = 0.25,
     dur = 1.25,
   } = p;
+
+  if (para == null || String(para).trim() === "") {
+    throw new Error("odometro: falta `para` (ex.: de: 2020, para: 2026)");
+  }
 
   const strPara = String(para);
   const strDe = String(de).padStart(strPara.length, "0").slice(-strPara.length);

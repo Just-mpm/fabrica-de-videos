@@ -4,10 +4,11 @@ import { registrarCaixa, larguraDe } from "../medidas.mjs";
 
 export const contrato = {
   nome: "titulo",
+  camada: "core",
   funcao: "a frase grande (display): título de cena, palavra-chave, conclusão",
-  usa: "texto (frase de uma linha), linhas (um item por linha — é assim que se quebra), tamanho, cor, caixa, glow, marcar, marcaNa, destaques, anim, at, x, y, w, contorno",
+  usa: "texto (frase de uma linha ou com \\n), linhas (um item por linha — forma recomendada), tamanho, cor, caixa, glow, marcar, marcaNa, destaques, anim, at, x, y, w, contorno, ajustar, maxLargura",
   naoFaz:
-    "parágrafo longo; título é para 2–6 palavras. Deixar a frase quebrar sozinha dentro de `w` — a altura do bloco vira imprevisível. Quebre com `linhas: []` (um item por linha): cada linha é um bloco fechado e o build sabe a altura exata. `\\n` dentro de `texto` é erro.",
+    "parágrafo longo; título é para 2–6 palavras. Quebre preferencialmente com `linhas: []` (ou use `\\n` em `texto`, que é convertido automaticamente para `linhas`).",
 };
 
 /* traço de luz preso ao texto.
@@ -62,18 +63,17 @@ export function montar(p = {}) {
     espacamento = null,
   } = p;
 
-  /* As linhas são declaradas, não adivinhadas: `linhas: ["título de", "exemplo"]`.
-     Cada item gera um bloco fechado, então nunca quebra sozinho e a altura é
-     `linhas × tamanho × line-height`. Título de uma linha pode ir em `texto`;
-     `\n` dentro de `texto` é erro — a quebra se declara em `linhas`. */
-  if (html == null && String(texto).includes("\n")) {
-    throw new Error(
-      'titulo: quebre a frase com `linhas: ["...", "..."]` (um item por linha) — "\\n" dentro de `texto` não é aceito',
-    );
-  }
+  /* As linhas podem vir em `linhas: ["título de", "exemplo"]` (recomendado)
+     ou em `texto` com `\n`, que é convertido automaticamente para `linhas`
+     para manter altura previsível e alinhar com AGENTS.md. */
   const linhas = Array.isArray(p.linhas) && p.linhas.length
     ? p.linhas.map((l) => String(l))
-    : [String(texto).trim()];
+    : html == null && String(texto).includes("\n")
+      ? String(texto)
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+      : [String(texto).trim()];
   const varias = linhas.length > 1 && html == null;
 
   const espEm = espacamento == null ? -0.025 : Number(String(espacamento).replace("em", "")) || 0;

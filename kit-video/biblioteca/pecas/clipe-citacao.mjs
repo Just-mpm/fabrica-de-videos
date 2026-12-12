@@ -8,6 +8,7 @@ import { entrada, envolver, px } from "./base.mjs";
 
 export const contrato = {
   nome: "clipe-citacao",
+  camada: "core",
   funcao:
     "reproduz clipe de vídeo de referência com badge de crédito/fonte, inclinação 3D opcional, punch-in (zooms) e destaques com cursor",
   usa:
@@ -39,14 +40,17 @@ export function montar(p = {}) {
     modo = "janela",
     rotY = 0,
     ratio = 16 / 9,
-    w = 1320,
+    w: wRaw = null,
     h = null,
     zooms = [],
     destaques = [],
     legenda = null,
     at = 0.15,
     anim = "rise",
+    formato = "16:9",
   } = p;
+
+  const w = wRaw ?? (formato === "9:16" ? 860 : 1320);
 
   if (!src) throw new Error("clipe-citacao: falta `src`");
   seqClipe += 1;

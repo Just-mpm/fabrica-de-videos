@@ -93,6 +93,7 @@ import * as caminhoMenu from "./caminho-menu.mjs";
 import * as quizComentarios from "./quiz-comentarios.mjs";
 import { caixaDeProsa } from "../prosa.mjs";
 import { posicionada } from "./base.mjs";
+import { sugerirMaisProximo, sugerirMaisProximos } from "../../motor/validar.mjs";
 
 export const PECAS = {
   figura,
@@ -202,20 +203,216 @@ export function contextoDePecas() {
   return contextoAtual;
 }
 
-/* Toda peça passa por aqui: é o ponto único em que a caixa das frases é
-   corrigida (primeira letra maiúscula) antes de medir e desenhar. Ver
+/* Props base aceitas por qualquer peça (posição, animação, metadados, layout). */
+const PROPS_BASE = new Set([
+  "tipo",
+  "x",
+  "y",
+  "w",
+  "h",
+  "left",
+  "top",
+  "right",
+  "bottom",
+  "centralizar",
+  "at",
+  "at2",
+  "anim",
+  "anim2",
+  "dur",
+  "dur2",
+  "ease",
+  "ease2",
+  "id",
+  "z",
+  "rot",
+  "rot0",
+  "origem",
+  "escala",
+  "to",
+  "from",
+  "passos",
+  "passosAnim",
+  "alinhar",
+  "alinhamento",
+  "estilo",
+  "estiloExtra",
+  "classe",
+  "opacidade",
+  "camada",
+  "extras",
+  "formato",
+  "_larguraUtil",
+  "semMaiuscula",
+  "caixa",
+  "mt",
+  "mb",
+  "ml",
+  "mr",
+]);
+
+/* Aliases ergonômicos por peça (normalizados antes da validação e montagem). */
+const ALIASES_POR_PECA = {
+  "comparador-cinema": {
+    esquerda: "esq",
+    direita: "dir",
+    destaque: "vencedor",
+  },
+  "citacao-cinema": {
+    texto: "frase",
+  },
+  "carimbo-impacto": {
+    ancora: "canto",
+  },
+};
+
+/* Remove blocos balanceados (), {}, [] para extrair só chaves de topo do contrato.usa. */
+function removerBlocosAninhados(texto) {
+  let out = "";
+  let depth = 0;
+  for (const ch of String(texto || "")) {
+    if (ch === "(" || ch === "{" || ch === "[") {
+      depth += 1;
+      out += " ";
+    } else if (ch === ")" || ch === "}" || ch === "]") {
+      depth = Math.max(0, depth - 1);
+      out += " ";
+    } else if (depth === 0) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+const PALAVRAS_IGNORADAS_USA = new Set([
+  "ou", "e", "de", "da", "do", "em", "com", "sem", "para", "por", "um", "uma",
+  "item", "cada", "como", "que", "se", "nao", "não", "entre", "opcional", "padrao", "padrão",
+]);
+
+function extrairPropsDeContrato(contrato = {}) {
+  const out = new Set();
+  if (typeof contrato.usa === "string") {
+    const limpo = removerBlocosAninhados(contrato.usa);
+    for (const raw of limpo.split(/[,;/\s]+/)) {
+      const token = raw.replace(/[^a-zA-Z0-9_$]/g, "");
+      if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(token) && !PALAVRAS_IGNORADAS_USA.has(token.toLowerCase())) {
+        out.add(token);
+      }
+    }
+  }
+  for (const campo of ["obrigatorios", "opcionais", "props"]) {
+    if (Array.isArray(contrato[campo])) {
+      for (const k of contrato[campo]) {
+        if (typeof k === "string" && k.trim()) out.add(k.trim());
+      }
+    }
+  }
+  return out;
+}
+
+/* Extrai props lidas diretamente em `mod.montar(p)` para evitar falsos positivos
+   em props reais que eventualmente não constam na string resumida de `contrato.usa`. */
+function extrairPropsDoCodigo(fn) {
+  const out = new Set();
+  if (typeof fn !== "function") return out;
+  const src = fn.toString();
+  // Destructuring direto do parâmetro: const { a, b = 1, c: d } = p
+  const mDestr = src.match(/const\s*\{([\s\S]*?)\}\s*=\s*p\b/);
+  if (mDestr) {
+    let body = mDestr[1];
+    // Remove strings e blocos aninhados para pegar só chaves de 1º nível
+    body = body.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, "");
+    body = removerBlocosAninhados(body);
+    for (const part of body.split(",")) {
+      const mKey = part.trim().match(/^([a-zA-Z_$][a-zA-Z0-9_$]*)/);
+      if (mKey) out.add(mKey[1]);
+    }
+  }
+  // Acessos diretos `p.chave`
+  for (const m of src.matchAll(/\bp\.([a-zA-Z_$][a-zA-Z0-9_$]*)\b/g)) {
+    out.add(m[1]);
+  }
+  return out;
+}
+
+const cachePermitidas = new Map();
+
+export function propsPermitidasDaPeca(tipo, mod = PECAS[tipo]) {
+  if (cachePermitidas.has(tipo)) return cachePermitidas.get(tipo);
+  const set = new Set(PROPS_BASE);
+  if (mod?.contrato) {
+    for (const k of extrairPropsDeContrato(mod.contrato)) set.add(k);
+  }
+  if (mod?.montar) {
+    for (const k of extrairPropsDoCodigo(mod.montar)) set.add(k);
+  }
+  const aliases = ALIASES_POR_PECA[tipo];
+  if (aliases) {
+    for (const [alias, alvo] of Object.entries(aliases)) {
+      set.add(alias);
+      set.add(alvo);
+    }
+  }
+  cachePermitidas.set(tipo, set);
+  return set;
+}
+
+function aplicarAliases(tipo, props) {
+  const out = { ...props };
+  const aliases = ALIASES_POR_PECA[tipo];
+  if (aliases) {
+    for (const [alias, alvo] of Object.entries(aliases)) {
+      if (out[alias] !== undefined) {
+        if (out[alvo] === undefined) out[alvo] = out[alias];
+        delete out[alias];
+      }
+    }
+  }
+  if (tipo === "comparador-cinema") {
+    if (out.vencedor === "esquerda") out.vencedor = "esq";
+    else if (out.vencedor === "direita") out.vencedor = "dir";
+  }
+  if (out.alinhar !== undefined && out.alinhamento === undefined) {
+    out.alinhamento = out.alinhar;
+  } else if (out.alinhamento !== undefined && out.alinhar === undefined) {
+    out.alinhar = out.alinhamento;
+  }
+  return out;
+}
+
+/* Toda peça passa por aqui: é o ponto único em que aliases, validação de props
+   e caixa das frases são aplicados antes de medir e desenhar. Ver
    biblioteca/prosa.mjs para as isenções. */
 export function montarPeca(tipo, props = {}) {
   const mod = PECAS[tipo];
   if (!mod) {
+    const sugs = sugerirMaisProximos(tipo, Object.keys(PECAS), { maxDist: 3, limite: 3 });
+    const dica = sugs.length
+      ? ` — você quis dizer ${sugs.map((s) => `"${s}"`).join(" ou ")}?`
+      : "";
     throw new Error(
-      `peça "${tipo}" não existe. Disponíveis: ${Object.keys(PECAS).join(", ")}`,
+      `peça "${tipo}" não existe${dica} Consulte GUIA-IA.md (~25 peças core) ou biblioteca/CATALOGO.md.`,
     );
   }
+
+  const permitidas = propsPermitidasDaPeca(tipo, mod);
+  const listaPermitidas = [...permitidas].filter((k) => !k.startsWith("_"));
+  for (const chave of Object.keys(props || {})) {
+    if (chave.startsWith("_") || props[chave] === undefined) continue;
+    if (!permitidas.has(chave)) {
+      const sug = sugerirMaisProximo(chave, listaPermitidas, 3);
+      const dica = sug ? ` — você quis dizer "${sug}"?` : "";
+      throw new Error(
+        `prop "${chave}" desconhecida em "${tipo}"${dica}`,
+      );
+    }
+  }
+
+  const normalizadas = aplicarAliases(tipo, props);
   const comContexto = {
-    ...props,
-    formato: props.formato ?? contextoAtual.formato,
-    _larguraUtil: props._larguraUtil ?? contextoAtual.larguraUtil,
+    ...normalizadas,
+    formato: normalizadas.formato ?? contextoAtual.formato,
+    _larguraUtil: normalizadas._larguraUtil ?? contextoAtual.larguraUtil,
   };
   const saida = mod.montar(caixaDeProsa(tipo, comContexto));
   if (!saida || typeof saida.html !== "string") {

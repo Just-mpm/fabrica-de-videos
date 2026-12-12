@@ -4,10 +4,11 @@
    datados acendendo em sequência — horizontal (16:9) ou vertical (9:16).
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "linha-historia",
+  camada: "core",
   funcao: "linha do tempo cinematográfica com trilha luminosa desenhada ao vivo e marcos datados",
   usa: "titulo, marcos [{ano, titulo, destaque}], cor, x, y, w, h, at, dur",
   naoFaz: "não usar mais de 5 marcos na mesma tela",
@@ -25,11 +26,7 @@ function esc(s) {
 export function montar(p = {}) {
   const {
     titulo = "",
-    marcos = [
-      { ano: "1901", titulo: "Ligada em Livermore" },
-      { ano: "1924", titulo: "Cartel Phoebus", destaque: true },
-      { ano: "2026", titulo: "Ainda acesa" },
-    ],
+    marcos = [],
     cor = "var(--cyan)",
     at = 0.2,
     dur = 2.4,
@@ -37,6 +34,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!Array.isArray(marcos) || marcos.length === 0) {
+    throw new Error('linha-historia: falta `marcos` (array de `{ ano, titulo, destaque? }`)');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const uid = `lh-${++seq}`;
@@ -45,7 +47,7 @@ export function montar(p = {}) {
     ? `position:absolute;${caixa({ ...p, w: larg })}`
     : `position:absolute;left:${Math.round((W - larg) / 2)}px;top:${vertical ? 340 : 275}px;width:${px(larg)}`;
 
-  const lista = (Array.isArray(marcos) ? marcos : []).slice(0, 5);
+  const lista = marcos.slice(0, 5);
   const itemsHtml = lista
     .map(
       (m, idx) => `
@@ -60,7 +62,7 @@ export function montar(p = {}) {
     .join("\n");
 
   const html = `
-  <div id="${uid}" class="lh-wrap${vertical ? " lh-vert" : ""}" style="${boxStyle}">
+  <div id="${uid}"${idAttr(p)} class="lh-wrap${vertical ? " lh-vert" : ""}" style="${boxStyle}">
     ${titulo ? `<div class="lh-head t-body" style="color:${cor}">${esc(titulo)}</div>` : ""}
     <div class="lh-stage">
       <div class="lh-rail-bg" data-layout-ignore></div>
@@ -69,7 +71,9 @@ export function montar(p = {}) {
     </div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

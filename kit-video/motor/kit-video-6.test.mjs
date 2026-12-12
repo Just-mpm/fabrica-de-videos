@@ -96,7 +96,7 @@ test("v5.1 compila filme completo com todas as novas peças, claro-tech, flash-t
           pecas: [
             {
               tipo: "clipe-citacao",
-              src: "assets/video/demo-clipe.mp4",
+              src: "work/_tmp-v51-clipe.mp4",
               durVideo: 4.5,
               credito: "Fonte: Canal de Referência",
               timestamp: "02:15",
@@ -160,7 +160,15 @@ test("v5.1 compila filme completo com todas as novas peças, claro-tech, flash-t
     ],
   };
 
-  const res = await compilarFilme(filme, { kitDir: KIT_DIR });
+  const tmpClipe = path.join(KIT_DIR, "work", "_tmp-v51-clipe.mp4");
+  fs.mkdirSync(path.dirname(tmpClipe), { recursive: true });
+  fs.writeFileSync(tmpClipe, Buffer.alloc(16));
+  let res;
+  try {
+    res = await compilarFilme(filme, { kitDir: KIT_DIR });
+  } finally {
+    if (fs.existsSync(tmpClipe)) fs.unlinkSync(tmpClipe);
+  }
   assert.equal(res.erros.length, 0, `não deve haver erros: ${JSON.stringify(res.erros)}`);
 
   const c01 = res.composicoes.get("c01-fala");

@@ -10,6 +10,7 @@ import { entrada, envolver, px } from "./base.mjs";
 
 export const contrato = {
   nome: "prova-tela",
+  camada: "core",
   funcao:
     "janela 3D de captura de tela (ou vídeo) com passos declarativos de punch-in, cursor guiado e bounding box luminoso",
   usa:
@@ -40,12 +41,15 @@ export function montar(p = {}) {
     rotY = -4,
     desfocado = false,
     ratio = 16 / 9,
-    w = 1180,
+    w: wRaw = null,
     h = null,
     passos = [],
     at = 0.2,
     anim = "rise",
+    formato = "16:9",
   } = p;
+
+  const w = wRaw ?? (formato === "9:16" ? 860 : 1180);
 
   if (!src) throw new Error("prova-tela: falta `src`");
   seqProva += 1;
@@ -104,7 +108,7 @@ export function montar(p = {}) {
     })),
   );
 
-  const corpo = `<div class="pt-wrap" id="${uid}" style="width:${px(w)};${tiltStyle}" ${entrada(p, { anim, at })}>
+  const corpo = `<div class="pt-wrap" id="${uid}" style="width:${px(w)};${tiltStyle}" ${entrada({ ...p, passos: undefined }, { anim, at })}>
       <div class="pt-bar" data-layout-ignore>
         <div class="pt-dots">
           <span style="background:#ff5f56"></span>

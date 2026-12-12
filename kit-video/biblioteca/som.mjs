@@ -16,6 +16,7 @@
    acompanha a fala; −13 para destaque; −20 para detalhe discreto.
 */
 
+import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const cache = new Map();
@@ -23,13 +24,16 @@ const cache = new Map();
 /* pico do arquivo em dBFS (número negativo). null quando não deu para medir
    (aí o chamador cai no padrão do motor). */
 export function picoDe(src) {
+  if (!src || typeof src !== "string") return null;
   if (cache.has(src)) return cache.get(src);
-  const { stderr } = spawnSync(
+  if (!fs.existsSync(src)) return null;
+  const res = spawnSync(
     "ffmpeg",
     ["-hide_banner", "-i", src, "-af", "volumedetect", "-f", "null", "-"],
-    { encoding: "utf8" },
+    { encoding: "utf8", timeout: 8000 },
   );
-  const m = /max_volume:\s*(-?[\d.]+)\s*dB/.exec(String(stderr || ""));
+  if (res.error) return null;
+  const m = /max_volume:\s*(-?[\d.]+)\s*dB/.exec(String(res.stderr || ""));
   const pico = m ? parseFloat(m[1]) : null;
   cache.set(src, pico);
   return pico;
@@ -43,11 +47,12 @@ export function ganho(src, alvo = -16) {
 }
 
 /* um efeito pronto para a lista `sfx` da montagem */
-export function efeito(src, start, { alvo = -16, extra = 1, ...resto } = {}) {
+export function efeito(src, start, { alvo = -16, extra = 1, medir = null, ...resto } = {}) {
+  const caminhoMedir = medir || src;
   return {
     src,
     start: typeof start === "number" ? +start.toFixed(2) : start,
-    vol: Number((ganho(src, alvo) * extra).toFixed(2)),
+    vol: Number((ganho(caminhoMedir, alvo) * extra).toFixed(2)),
     ...resto,
   };
 }

@@ -1,5 +1,7 @@
 # COMO-CRIAR.md — criar peça nova
 
+> Para montar um vídeo usando as peças prontas (Golden Path v5 zero-`x`/`y`), leia [`GUIA-IA.md`](GUIA-IA.md). Este arquivo é para **criar peças novas** ou editar o runtime.
+
 ## 0. A regra que decide tudo: objeto é imagem, movimento é SVG
 
 Vale para toda peça, antes de qualquer outra pergunta.
@@ -49,9 +51,9 @@ Um título não quebra linha sozinho. A frase quebra **onde você declara cada l
 { tipo: "titulo", linhas: ["vem em", "conversa"], y: 190, tamanho: 84 }
 ```
 
-**Regra única: quebre com `linhas: []`.** Um item é uma linha, e o tamanho do
-array é a altura do bloco. Título de uma linha só também pode ir em `texto`,
-mas `linhas: ["frase"]` vale igual e mantém uma regra só.
+**Regra única: quebre com `linhas: []` (recomendado).** Um item é uma linha, e o tamanho do
+array é a altura do bloco. Título de uma linha só também pode ir em `texto` (e `\n` em `texto`
+é convertido automaticamente para `linhas`), mas `linhas: [...]` deixa a intenção explícita.
 
 Cada item vira um bloco fechado (`white-space: nowrap`), então a altura do
 título é exatamente `linhas × tamanho × line-height` — e o build sabe disso.
@@ -88,7 +90,7 @@ O que ela não toca, e por quê:
 
 | Caso | Fica como está | Motivo |
 | --- | --- | --- |
-| já começa com maiúscula, número ou símbolo | `IA sem mistério`, `4 tokens` | não há o que corrigir |
+| já começa com maiúscula, número ou símbolo | `Canal Exemplo`, `4 tokens` | não há o que corrigir |
 | fragmento de código | `montar(pagina)`, `--flag`, `arquivo.py`, `#tag` | identificador não é frase |
 | peças `codigo` e `terminal` | isentas por tipo | o conteúdo é literal |
 
@@ -213,16 +215,17 @@ export function montar(p = {}) {
 }
 ```
 
-### Os quatro helpers
+### Os cinco helpers
 
 | Helper | Para que |
 | --- | --- |
 | `caixa(p)` | `x/y/w/h/left/top/right/bottom` → `left:...px;top:...px;...` |
 | `posicionada(p)` | diz se a peça recebeu posição |
 | `envolver(p, html)` | embrulha em `div` absoluto **só** se houver posição |
-| `entrada(p, defaults)` | monta `data-at`, `data-anim`, `data-dur`, `data-at2`… respeitando `at: null` |
+| `entrada(p, defaults)` | monta `data-peca-id`, `data-at`, `data-anim`, `data-dur`, `data-at2`… respeitando `at: null` |
+| `idAttr(p)` | monta `data-peca-id` em peças com script GSAP próprio que não usam `entrada()` |
 
-`entrada` é obrigatório no elemento animado. Ele preserva `at: null` (sem animação) e só usa o default quando a chave não veio.
+`entrada` é obrigatório no elemento animado (ou `idAttr(p)` + tratamento explícito de `at === null` em peças com script GSAP próprio). Ele preserva `at: null` (sem animação) e só usa o default quando a chave não veio. Peças de uso geral podem declarar `camada: "core"` no `contrato` para aparecerem no Núcleo Recomendado do `CATALOGO.md`.
 
 ### CSS da peça
 
@@ -279,6 +282,6 @@ Peças avançadas podem retornar `{ html, css, script }`: o compilador (`bibliot
 
 - Use sempre `svgOrigin: 'X Y'` ao animar rotação/escala em elementos `<g>` ou `<circle>` dentro de `<svg>` com GSAP.
 - Evite `z-index: -1` em CSS global e nunca use `backdrop-filter` em contextos 3D nem `Math.random()`.
-- Prefira usar tokens de `assets/film.css` (`var(--cyan)`, `var(--panel-rgb)`, `var(--ink)`) para a peça herdar automaticamente os **8 mundos visuais** (`padrao`, `noir-luz`, `editorial`, `kinetic`, `financas`, `ciencia`, `quadro-branco`, `retro`).
-- Teste novas peças em 16:9 e 9:16 usando `layout: "palco"` ou `layout: "split"` (via `biblioteca/cenas/layouts-cinema.mjs`) e `node motor/hf.mjs check`.
+- Prefira usar tokens de `assets/film.css` (`var(--cyan)`, `var(--panel-rgb)`, `var(--ink)`) para a peça herdar automaticamente os **9 mundos visuais** (`padrao`, `claro-tech`, `noir-luz`, `editorial`, `kinetic`, `financas`, `ciencia`, `quadro-branco`, `retro`).
+- Teste novas peças em 16:9 e 9:16 usando `layout: "palco"` ou `layout: "split"` (via `biblioteca/cenas/layouts-cinema.mjs`), `node motor/hf.mjs check` e `node --test motor/kit-video-*.test.mjs`.
 

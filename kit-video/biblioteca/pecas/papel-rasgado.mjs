@@ -34,7 +34,7 @@ function destacarPalavras(texto, destaque, cor) {
 
 export function montar(p = {}) {
   const {
-    texto = "Era preciso durar mais",
+    texto = "",
     sub = "",
     destaque = [],
     corDestaque = "#b82d21",
@@ -44,6 +44,10 @@ export function montar(p = {}) {
     at = 0.25,
     anim = "fitaIn",
   } = p;
+
+  if (!String(texto).trim()) {
+    throw new Error('papel-rasgado: falta `texto` (ex.: texto: "O detalhe que ninguém viu")');
+  }
 
   const estilo = [];
   if (posicionada(p)) estilo.push("position:absolute", caixa({ ...p, w }));

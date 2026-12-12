@@ -1,9 +1,9 @@
 /* AUDITOR UNIFICADO + GERADOR DE SFX + PRANCHA DE FRAMES
    Uso (a partir da raiz do kit/skill):
-     node ferramentas/auditar.js <montagem/slug.js>                 # auditoria deterministica da montagem
-     node ferramentas/auditar.js <montagem/slug.js> --prancha [out] # gera folhas de contato (16:9 ou 9:16)
-     node ferramentas/auditar.js --roteiro <roteiro.md> [--formato 16:9|9:16]
-     node ferramentas/auditar.js --sfx [--forcar]                   # sintetiza 16 WAVs em assets/sfx/
+     node ferramentas/auditar.mjs <montagem/slug.mjs> [--dir <outDir>]                 # auditoria deterministica da montagem
+     node ferramentas/auditar.mjs <montagem/slug.mjs> --prancha [out] [--dir <outDir>] # gera folhas de contato (16:9 ou 9:16)
+     node ferramentas/auditar.mjs --roteiro <roteiro.md> [--formato 16:9|9:16]
+     node ferramentas/auditar.mjs --sfx [--forcar]                                     # sintetiza 16 WAVs em assets/sfx/
 */
 
 import fs from "node:fs";
@@ -393,11 +393,16 @@ const PECAS_MUNDO_VISUAL = new Set([
   "recorte-jornal", "polaroid", "odometro", "spotlight-foto", "comparador-cinema",
   "numero-impacto", "linha-historia", "mapa-rota", "tela-device", "notificacao-cinema",
   "medidor-cinema", "grafico-linha", "card-perfil", "fim",
+  "capitulo", "lista-cinema", "citacao-cinema",
+  "clipe-citacao", "prova-tela", "fala-cinetica", "carimbo-impacto", "caminho-menu",
+  "quiz-comentarios", "telao", "captura", "ranking", "checklist",
+  "comparar", "janela", "celular", "chat", "codigo", "terminal",
+  "barra", "barras", "gauge", "fluxo", "etapas", "linha-tempo",
   "janela-noite", "pensamentos", "onda", "mar", "mapa", "porta", "quadro",
   "balanca", "cobertor", "ventilador", "cerebro-guarda", "tela-de-celular", "fundo",
 ]);
 
-const PECAS_TEXTO_SOLTO = new Set(["titulo", "texto", "tag", "citacao", "lista"]);
+const PECAS_TEXTO_SOLTO = new Set(["titulo", "texto", "tag", "fala-cinetica"]);
 
 function contarPalavrasPeca(p) {
   let texto = "";
@@ -439,8 +444,9 @@ async function carregarMontagem(montagemArg) {
   return { abs, film };
 }
 
-async function auditarMontagem(montagemArg) {
+export async function auditarMontagem(montagemArg, { dir = KIT_DIR, silencioso = false } = {}) {
   const { abs, film } = await carregarMontagem(montagemArg);
+  const outDir = path.resolve(KIT_DIR, dir || KIT_DIR);
   const isShort = film.formato === "9:16";
   const erros = [];
   const alertas = [];
@@ -452,10 +458,12 @@ async function auditarMontagem(montagemArg) {
   let durAnterior = null;
 
   // 1. Checagem por cena
+  const idsCenas = new Set();
   film.cenas.forEach((cena, idx) => {
-    const cid = cena.id || `s${String(idx + 1).padStart(2, "0")}`;
-    const dur = Number(cena.dur || 0);
     const bloco = cena.bloco || "livre";
+    const cid = cena.id || `c${String(idx + 1).padStart(2, "0")}-${bloco}`;
+    idsCenas.add(cid);
+    const dur = Number(cena.dur || 0);
     const v = cena.valores || {};
 
     if (dur <= 0) {
@@ -527,7 +535,7 @@ async function auditarMontagem(montagemArg) {
           temposNum.push(0);
         }
       }
-      const compHtml = path.resolve(KIT_DIR, "compositions", `${cid}.html`);
+      const compHtml = path.resolve(outDir, "compositions", `${cid}.html`);
       if (fs.existsSync(compHtml)) {
         const htmlTxt = fs.readFileSync(compHtml, "utf8");
         for (const m of htmlTxt.matchAll(/data-at="(\d+(?:\.\d+)?)"/g)) {
@@ -588,14 +596,21 @@ async function auditarMontagem(montagemArg) {
   const dirSfx = path.resolve(KIT_DIR, "assets", "sfx");
   const temSfxPasta = fs.existsSync(dirSfx) && fs.readdirSync(dirSfx).some((f) => f.endsWith(".wav"));
   if (film.sfxAuto !== false && !temSfxPasta) {
-    alertas.push(`sfxAuto ativo, mas assets/sfx/ não tem WAVs. Rode "node ferramentas/auditar.js --sfx" (ou rode o build).`);
+    alertas.push(`sfxAuto ativo, mas assets/sfx/ não tem WAVs. Rode "node ferramentas/auditar.mjs --sfx" (ou rode o build).`);
   }
 
   // 4. Checa compositions/ ja buildadas para palavras nao resolvidas (marcas-fora)
-  const dirComp = path.resolve(KIT_DIR, "compositions");
+  const dirComp = path.resolve(outDir, "compositions");
+  const composicoesVerificadas = [];
   if (fs.existsSync(dirComp)) {
-    const htmls = fs.readdirSync(dirComp).filter((f) => /^s\d+.*\.html$/.test(f));
+    const htmls = fs.readdirSync(dirComp).filter((f) => {
+      if (!f.endsWith(".html")) return false;
+      if (/^(?:tr-|ov-)/.test(f)) return false;
+      const base = f.slice(0, -5);
+      return idsCenas.has(base) || /^(?:c|s)\d+/.test(base);
+    });
     for (const h of htmls) {
+      composicoesVerificadas.push(h);
       const txt = fs.readFileSync(path.join(dirComp, h), "utf8");
       const naoResolvidos = txt.match(/data-at="[^0-9"][^"]*"/g);
       if (naoResolvidos && naoResolvidos.length > 0) {
@@ -607,21 +622,24 @@ async function auditarMontagem(montagemArg) {
   // Score 0-100
   const score = Math.max(0, Math.min(100, 100 - erros.length * 18 - alertas.length * 5));
 
-  console.log(`\n[AUDITOR MONTAGEM] ${path.basename(abs)} · ${isShort ? "9:16" : "16:9"} · ${film.cenas.length} cenas`);
-  console.log(`Score: ${score}/100 · Bloqueios: ${erros.length} · Alertas: ${alertas.length}`);
-  if (erros.length) {
-    console.log("\nBLOQUEIOS (corrigir antes do render):");
-    erros.forEach((e) => console.log(`  [ERRO] ${e}`));
-  }
-  if (alertas.length) {
-    console.log("\nALERTAS (revisar):");
-    alertas.forEach((a) => console.log(`  [AVISO] ${a}`));
-  }
-  if (!erros.length && !alertas.length) {
-    console.log("  Nenhum erro ou alerta determinístico encontrado.");
+  if (!silencioso) {
+    console.log(`\n[AUDITOR MONTAGEM] ${path.basename(abs)} · ${isShort ? "9:16" : "16:9"} · ${film.cenas.length} cenas (composições checadas: ${composicoesVerificadas.length})`);
+    console.log(`Score: ${score}/100 · Bloqueios: ${erros.length} · Alertas: ${alertas.length}`);
+    if (erros.length) {
+      console.log("\nBLOQUEIOS (corrigir antes do render):");
+      erros.forEach((e) => console.log(`  [ERRO] ${e}`));
+    }
+    if (alertas.length) {
+      console.log("\nALERTAS (revisar):");
+      alertas.forEach((a) => console.log(`  [AVISO] ${a}`));
+    }
+    if (!erros.length && !alertas.length) {
+      console.log("  Nenhum erro ou alerta determinístico encontrado.");
+    }
   }
 
-  if (erros.length > 0) process.exitCode = 1;
+  if (erros.length > 0 && !silencioso) process.exitCode = 1;
+  return { score, erros, alertas, composicoesVerificadas, outDir };
 }
 
 /* ============================================================================
@@ -637,17 +655,18 @@ function acharHfCli() {
   return candidatos.find((c) => fs.existsSync(c)) || null;
 }
 
-async function gerarPrancha(montagemArg, prefixoOut = "work/prancha") {
+async function gerarPrancha(montagemArg, prefixoOut = "work/prancha", { dir = KIT_DIR, timeoutSeg = 180 } = {}) {
   const { film } = await carregarMontagem(montagemArg);
+  const outDir = path.resolve(KIT_DIR, dir || KIT_DIR);
   const hfCli = acharHfCli();
   if (!hfCli) {
-    console.error("ERRO: CLI hf.js/hf.mjs não encontrado em motor/.");
+    console.error("ERRO: CLI hf.mjs não encontrado em motor/.");
     process.exitCode = 1;
     return;
   }
-  const indexHtml = path.resolve(KIT_DIR, "index.html");
+  const indexHtml = path.resolve(outDir, "index.html");
   if (!fs.existsSync(indexHtml)) {
-    console.error("ERRO: index.html não encontrado na raiz. Rode o build antes de --prancha.");
+    console.error(`ERRO: index.html não encontrado em ${outDir}. Rode o build antes de --prancha.`);
     process.exitCode = 1;
     return;
   }
@@ -658,7 +677,7 @@ async function gerarPrancha(montagemArg, prefixoOut = "work/prancha") {
   film.cenas.forEach((cena, idx) => {
     const dur = Number(cena.dur || 0);
     if (dur <= 0) return;
-    const cid = cena.id || `s${String(idx + 1).padStart(2, "0")}`;
+    const cid = cena.id || `c${String(idx + 1).padStart(2, "0")}-${cena.bloco || "livre"}`;
     const inicio = +(cursor + Math.min(0.18, dur * 0.15)).toFixed(2);
     const meio = +(cursor + dur * 0.5).toFixed(2);
     const fim = +(cursor + Math.max(0.2, dur - 0.25)).toFixed(2);
@@ -685,12 +704,20 @@ async function gerarPrancha(montagemArg, prefixoOut = "work/prancha") {
   fs.rmSync(tmpSnaps, { recursive: true, force: true });
   fs.mkdirSync(tmpSnaps, { recursive: true });
 
-  const snap = spawnSync(process.execPath, [hfCli, "snapshot", "--at", atArg, "--no-end", "-o", tmpSnaps], {
+  const timeoutMs = Math.max(10, Number(timeoutSeg) || 180) * 1000;
+  console.log(`[PRANCHA] Executando hf snapshot (timeout ${Math.round(timeoutMs / 1000)}s) em ${outDir}...`);
+  const snapArgs = [hfCli, "snapshot", outDir, "--at", atArg, "--no-end", "-o", tmpSnaps];
+  const snap = spawnSync(process.execPath, snapArgs, {
     cwd: KIT_DIR,
-    encoding: "utf8",
+    stdio: "inherit",
+    timeout: timeoutMs,
   });
-  if (snap.stdout) process.stdout.write(snap.stdout);
-  if (snap.stderr) process.stderr.write(snap.stderr);
+  if (snap.error?.code === "ETIMEDOUT") {
+    fs.rmSync(tmpSnaps, { recursive: true, force: true });
+    console.error(`ERRO: hf snapshot excedeu o timeout de ${Math.round(timeoutMs / 1000)}s (use --timeout <seg>).`);
+    process.exitCode = 1;
+    return;
+  }
   if (snap.status !== 0) {
     fs.rmSync(tmpSnaps, { recursive: true, force: true });
     console.error("ERRO: hf snapshot falhou.");
@@ -772,10 +799,12 @@ async function gerarPrancha(montagemArg, prefixoOut = "work/prancha") {
 
     let res = spawnSync("ffmpeg", [...args, "-filter_complex", montarFiltro(true).fc, "-map", "[out]", "-frames:v", "1", outFile], {
       encoding: "utf8",
+      timeout: 60000,
     });
     if (res.status !== 0) {
       res = spawnSync("ffmpeg", [...args, "-filter_complex", montarFiltro(false).fc, "-map", "[out]", "-frames:v", "1", outFile], {
         encoding: "utf8",
+        timeout: 60000,
       });
     }
     if (res.status === 0 && fs.existsSync(outFile)) {
@@ -802,11 +831,20 @@ async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
     console.log(`Uso:
-  node ferramentas/auditar.js <montagem/slug.js>                 Auditoria determinística
-  node ferramentas/auditar.js <montagem/slug.js> --prancha [out] Gera pranchas de frames (16:9 ou 9:16)
-  node ferramentas/auditar.js --roteiro <roteiro.md> [--formato 16:9|9:16]
-  node ferramentas/auditar.js --sfx [--forcar]                   Sintetiza 16 SFX WAV em assets/sfx/`);
+  node ferramentas/auditar.mjs <montagem/slug.mjs> [--dir <outDir>]                 Auditoria determinística
+  node ferramentas/auditar.mjs <montagem/slug.mjs> --prancha [out] [--dir <outDir>] [--timeout <seg>]
+  node ferramentas/auditar.mjs --roteiro <roteiro.md> [--formato 16:9|9:16]
+  node ferramentas/auditar.mjs --sfx [--forcar]                                     Sintetiza 16 SFX WAV em assets/sfx/`);
     return;
+  }
+
+  let dirOpt = KIT_DIR;
+  let timeoutSeg = 180;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "--dir" && args[i + 1]) dirOpt = args[++i];
+    else if (args[i].startsWith("--dir=")) dirOpt = args[i].slice("--dir=".length);
+    else if (args[i] === "--timeout" && args[i + 1]) timeoutSeg = Number(args[++i]);
+    else if (args[i].startsWith("--timeout=")) timeoutSeg = Number(args[i].slice("--timeout=".length));
   }
 
   if (args.includes("--sfx") || args.includes("--gerar-sfx")) {
@@ -825,7 +863,18 @@ async function main() {
     return;
   }
 
-  const montagemArg = args.find((a) => !a.startsWith("-"));
+  // Primeiro argumento posicional (ignorando valores de --dir / --timeout / --prancha)
+  const flagsComValor = new Set(["--dir", "--timeout", "--formato", "--roteiro"]);
+  let montagemArg = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (flagsComValor.has(a)) { i += 1; continue; }
+    if (a === "--prancha") {
+      if (args[i + 1] && !args[i + 1].startsWith("-")) i += 1;
+      continue;
+    }
+    if (!a.startsWith("-")) { montagemArg = a; break; }
+  }
   if (!montagemArg) {
     console.error("ERRO: informe o caminho da montagem.");
     process.exitCode = 1;
@@ -835,11 +884,11 @@ async function main() {
   const idxPrancha = args.indexOf("--prancha");
   if (idxPrancha !== -1) {
     const out = args[idxPrancha + 1] && !args[idxPrancha + 1].startsWith("-") ? args[idxPrancha + 1] : "work/prancha";
-    await gerarPrancha(montagemArg, out);
+    await gerarPrancha(montagemArg, out, { dir: dirOpt, timeoutSeg });
     return;
   }
 
-  await auditarMontagem(montagemArg);
+  await auditarMontagem(montagemArg, { dir: dirOpt });
 }
 
 const isDirect = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);

@@ -4,13 +4,15 @@
    ("CONFIRMADO", "ATENÇÃO", "VERIFICAR", "ERRO").
    ============================================================ */
 
-import { envolver, px } from "./base.mjs";
+import { envolver, idAttr, posicionada, px } from "./base.mjs";
+import { registrarCaixa, larguraDe } from "../medidas.mjs";
 
 export const contrato = {
   nome: "carimbo-impacto",
+  camada: "core",
   funcao:
     "carimbo inclinado posicionável sobre provas ou textos com entrada slam elástica e micro-shake de impacto",
-  usa: "texto, sub, tom (alerta|ok|ciano|neutro), cor, tamanho, rot, impacto, x, y, at",
+  usa: "texto, sub, tom (alerta|red|ok|lime|ciano|cyan|amber|neutro|ink), cor, tamanho, rot, impacto, canto (tr|br|tl|bl|centro), margem, x, y, at",
   naoFaz: "frases longas (use 1 a 3 palavras de impacto no texto principal)",
 };
 
@@ -23,33 +25,119 @@ function esc(s) {
 
 const CORES_TOM = {
   alerta: "var(--red, #ff4d6d)",
+  red: "var(--red, #ff4d6d)",
   ok: "var(--lime)",
+  lime: "var(--lime)",
   ciano: "var(--cyan)",
+  cyan: "var(--cyan)",
+  amber: "var(--amber, #f5b942)",
   neutro: "var(--ink)",
+  ink: "var(--ink)",
+};
+
+const SAFE = {
+  "16:9": { w: 1920, h: 1080, left: 80, right: 80, top: 80, bottom: 80 },
+  "9:16": { w: 1080, h: 1920, left: 72, right: 150, top: 240, bottom: 380 },
 };
 
 let seqCarimbo = 0;
 
 export function montar(p = {}) {
   const {
-    texto = "ATENÇÃO",
+    texto = "",
     sub = null,
     tom = "alerta",
     cor = null,
     tamanho = 52,
     rot = -7,
     impacto = true,
+    canto = null,
+    margem = null,
     at = 0.4,
+    formato = "16:9",
   } = p;
+
+  if (!String(texto).trim()) {
+    throw new Error('carimbo-impacto: falta `texto` (ex.: "ERROU A DATA", "CONFERIR TUDO")');
+  }
 
   seqCarimbo += 1;
   const uid = `ci-${seqCarimbo}`;
-  const c = cor || CORES_TOM[tom] || CORES_TOM.alerta;
+  const c = cor || CORES_TOM[String(tom).toLowerCase()] || CORES_TOM.alerta;
+  const semAnim = at === null;
   const atNum = Number.isFinite(Number(at)) ? Number(at) : 0.4;
   const ang = Number.isFinite(Number(rot)) ? Number(rot) : -7;
 
-  const corpo = `<div class="ci-stamp" id="${uid}" style="border-color:${c};color:${c};box-shadow:0 0 32px color-mix(in srgb, ${c} 36%, transparent), inset 0 0 18px color-mix(in srgb, ${c} 14%, transparent)">
-      <div class="ci-txt" style="font-size:${px(tamanho)}">${esc(texto)}</div>
+  // Estima dimensões reais do selo para clamp na safe zone e registro de colisão
+  const tamNum = Number(tamanho) || 52;
+  const largTxt = larguraDe(String(texto).toUpperCase(), "display", tamNum, 0.08);
+  const largSub = sub ? larguraDe(String(sub).toUpperCase(), "mono", 16, 0.06) : 0;
+  const estW = Math.ceil(Math.max(largTxt, largSub) + 70);
+  const estH = Math.ceil(tamNum * 1.1 + (sub ? 30 : 0) + 38);
+
+  const z = SAFE[formato] ?? SAFE["16:9"];
+  const mL = margem != null ? Number(margem) : z.left;
+  const mR = margem != null ? Number(margem) : z.right;
+  const mT = margem != null ? Number(margem) : z.top;
+  const mB = margem != null ? Number(margem) : z.bottom;
+  const minX = mL;
+  const maxX = Math.max(minX, z.w - mR - estW);
+  const minY = mT;
+  const maxY = Math.max(minY, z.h - mB - estH);
+
+  let posResolvida = { ...p };
+  let caixaX = null;
+  let caixaY = null;
+
+  if (canto && !posicionada(p)) {
+    if (canto === "tl") {
+      caixaX = minX;
+      caixaY = minY;
+    } else if (canto === "tr") {
+      caixaX = maxX;
+      caixaY = minY;
+    } else if (canto === "bl") {
+      caixaX = minX;
+      caixaY = maxY;
+    } else if (canto === "br") {
+      caixaX = maxX;
+      caixaY = maxY;
+    } else if (canto === "centro") {
+      caixaX = Math.round((z.w - estW) / 2);
+      caixaY = Math.round((z.h - estH) / 2);
+    }
+    if (caixaX != null && caixaY != null) {
+      posResolvida = { ...p, x: caixaX, y: caixaY };
+    }
+  } else if (p.x != null || p.left != null || p.y != null || p.top != null) {
+    const rawX = p.left ?? p.x;
+    const rawY = p.top ?? p.y;
+    if (Number.isFinite(Number(rawX))) {
+      caixaX = Math.max(minX, Math.min(maxX, Number(rawX)));
+      posResolvida = { ...posResolvida, x: caixaX, left: undefined };
+    }
+    if (Number.isFinite(Number(rawY))) {
+      caixaY = Math.max(minY, Math.min(maxY, Number(rawY)));
+      posResolvida = { ...posResolvida, y: caixaY, top: undefined };
+    }
+  }
+
+  if (caixaX != null && caixaY != null) {
+    registrarCaixa({
+      peca: "carimbo-impacto",
+      tipo: "carimbo-impacto",
+      rotulo: String(texto).slice(0, 40),
+      x: caixaX,
+      y: caixaY,
+      w: estW,
+      h: estH,
+      at: semAnim ? 0 : atNum,
+    });
+  }
+
+  const rotInline = semAnim ? `;transform:rotate(${ang.toFixed(2)}deg)` : "";
+  const corpo = `<div class="ci-stamp" id="${uid}"${idAttr(p)} style="border-color:${c};color:${c};box-shadow:0 0 32px color-mix(in srgb, ${c} 36%, transparent), inset 0 0 18px color-mix(in srgb, ${c} 14%, transparent)${rotInline}">
+      <div class="ci-txt" style="font-size:${px(tamNum)}">${esc(texto)}</div>
       ${sub ? `<div class="ci-sub" data-layout-ignore>${esc(sub)}</div>` : ""}
     </div>`;
 
@@ -62,7 +150,9 @@ export function montar(p = {}) {
     `
     : "";
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     (() => {
       const el = S.querySelector('#${uid}');
       if (!el) return;
@@ -110,7 +200,7 @@ export function montar(p = {}) {
         opacity: 0.88;
       }
     `,
-    html: envolver(p, corpo),
+    html: envolver(posResolvida, corpo),
     script,
   };
 }

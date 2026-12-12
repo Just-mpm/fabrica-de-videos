@@ -4,10 +4,11 @@
    datas e 2 a 3 fatos-chave entrando em sequência.
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "card-perfil",
+  camada: "core",
   funcao: "ficha cinematográfica de pessoa, empresa ou conceito com retrato, nome, subtítulo e fatos-chave",
   usa: "nome, sub, src, fatos [], cor, x, y, w, at, dur",
   naoFaz: "não usar mais de 4 fatos na mesma ficha",
@@ -34,20 +35,21 @@ function iniciais(nome) {
 
 export function montar(p = {}) {
   const {
-    nome = "Thomas Edison",
-    sub = "1847 – 1931 · Inventor",
+    nome = "",
+    sub = "",
     src = "",
-    fatos = [
-      "Mais de 1.000 patentes registradas",
-      "Popularizou a luz elétrica prática",
-      "Fundou o laboratório de Menlo Park",
-    ],
+    fatos = [],
     cor = "var(--cyan)",
     w = 820,
     at = 0.25,
     dur = 1.6,
   } = p;
 
+  if (!String(nome).trim()) {
+    throw new Error('card-perfil: falta `nome` (ex.: nome: "Gemini 2.5")');
+  }
+
+  const semAnim = at === null;
   const uid = `cpf-${++seq}`;
   const lista = (Array.isArray(fatos) ? fatos : []).slice(0, 4);
   const avatarHtml = src
@@ -69,7 +71,7 @@ export function montar(p = {}) {
   else estilo.push(`width:${px(w)}`);
 
   const html = `
-  <div id="${uid}" class="cpf-card" style="${estilo.join(";")}">
+  <div id="${uid}"${idAttr(p)} class="cpf-card" style="${estilo.join(";")}">
     <div class="cpf-top">
       <div class="cpf-avatar" style="border-color:${cor}">${avatarHtml}</div>
       <div class="cpf-id">
@@ -80,7 +82,9 @@ export function montar(p = {}) {
     ${fatosHtml ? `<div class="cpf-facts">${fatosHtml}</div>` : ""}
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

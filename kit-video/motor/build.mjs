@@ -29,7 +29,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { compilarFilme } from "./compilar.mjs";
+import { compilarFilme, formatarDiagnosticos } from "./compilar.mjs";
 import { garantirMotorJs } from "./motor.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -258,15 +258,11 @@ function imprimirMapa(compilado) {
 
   if (avisos.length) {
     console.log(`\nAVISOS (${avisos.length}):`);
-    for (const av of avisos) {
-      console.log(`  ⚠ [${av.codigo || "AVISO"}] ${av.onde || av.cena || ""}: ${av.mensagem}`);
-    }
+    console.log(formatarDiagnosticos(avisos, "⚠"));
   }
   if (erros.length) {
     console.log(`\nERROS (${erros.length}):`);
-    for (const er of erros) {
-      console.log(`  ✖ [${er.codigo || "ERRO"}] ${er.onde || er.cena || ""}: ${er.mensagem}`);
-    }
+    console.log(formatarDiagnosticos(erros, "✖"));
   }
   console.log("");
 }
@@ -396,9 +392,7 @@ async function main() {
   }
   if (compilado.avisos.length) {
     console.log(`[kit-video] ${compilado.avisos.length} aviso(s):`);
-    for (const av of compilado.avisos) {
-      console.log(`  ⚠ [${av.codigo || "AVISO"}] ${av.onde || av.cena || ""}: ${av.mensagem}`);
-    }
+    console.log(formatarDiagnosticos(compilado.avisos, "⚠"));
   }
 }
 

@@ -4,10 +4,11 @@
    título em destaque e subtítulo — essencial para vídeos longos.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "capitulo",
+  camada: "core",
   funcao: "vinheta de abertura de capítulo com número gigante translúcido, feixe de luz e título",
   usa: "numero, rotulo, titulo, sub, cor, x, y, w, h, at, dur",
   naoFaz: "não usar para parágrafos longos; pensado para 2–3,5s de transição entre atos",
@@ -24,9 +25,9 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    numero = "01",
+    numero = "",
     rotulo = "CAPÍTULO",
-    titulo = "A VIRADA",
+    titulo = "",
     sub = "",
     cor = "var(--cyan)",
     at = 0.1,
@@ -34,6 +35,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!String(titulo).trim()) {
+    throw new Error('capitulo: falta `titulo` (ex.: numero: "01", titulo: "O TESTE")');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -43,17 +49,19 @@ export function montar(p = {}) {
     : `position:absolute;left:0;top:0;width:${W}px;height:${H}px`;
 
   const html = `
-  <div id="${uid}" class="cap-wrap" style="${boxStyle}" data-layout-allow-overflow>
-    <div class="cap-ghost t-display" style="font-size:${vertical ? 340 : 420}px" data-layout-ignore>${esc(numero)}</div>
+  <div id="${uid}"${idAttr(p)} class="cap-wrap" style="${boxStyle}" data-layout-allow-overflow>
+    ${numero ? `<div class="cap-ghost t-display" style="font-size:${vertical ? 340 : 420}px" data-layout-ignore>${esc(numero)}</div>` : ""}
     <div class="cap-inner">
-      <div class="cap-kicker t-body" style="color:${cor}">${esc(rotulo)} ${esc(numero)}</div>
+      <div class="cap-kicker t-body" style="color:${cor}">${esc(rotulo)}${numero ? ` ${esc(numero)}` : ""}</div>
       <div class="cap-line" style="background:linear-gradient(90deg, transparent, ${cor}, transparent)" data-layout-ignore></div>
       <div class="cap-title t-display" style="font-size:${vertical ? 78 : 112}px">${esc(titulo)}</div>
       ${sub ? `<div class="cap-sub t-body">${esc(sub)}</div>` : ""}
     </div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {
@@ -67,7 +75,7 @@ export function montar(p = {}) {
         const visZero = t0 <= 0.05;
 
         if (!visZero) tl.set([ghost, kicker, line, title, sub].filter(Boolean), { opacity: 0 }, 0);
-        tl.fromTo(ghost, { scale: 1.18, opacity: visZero ? 0.05 : 0 }, { scale: 1, opacity: 0.06, duration: d * 0.7, ease: 'power3.out' }, t0);
+        if (ghost) tl.fromTo(ghost, { scale: 1.18, opacity: visZero ? 0.05 : 0 }, { scale: 1, opacity: 0.06, duration: d * 0.7, ease: 'power3.out' }, t0);
         tl.fromTo(kicker, { y: 18, opacity: visZero ? 0.8 : 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' }, t0);
         tl.fromTo(line, { scaleX: 0, opacity: 1 }, { scaleX: 1, opacity: 1, duration: 0.65, ease: 'expo.out' }, t0 + 0.08);
         tl.fromTo(title, { y: 28, opacity: visZero ? 0.5 : 0, filter: 'blur(8px)' }, { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.65, ease: 'power3.out' }, t0 + 0.14);

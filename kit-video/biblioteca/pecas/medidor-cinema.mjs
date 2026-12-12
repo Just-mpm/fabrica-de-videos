@@ -4,10 +4,11 @@
    física girando de `de` até `para` (0–100) + valor e rótulo.
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "medidor-cinema",
+  camada: "core",
   funcao: "medidor semicircular cinematográfico com arco luminoso e agulha física animada de 0 a 100",
   usa: "de, para, valorTexto, rotulo, sub, cor, x, y, w, at, dur",
   naoFaz: "não aceita valores fora da escala 0–100 para o ângulo do arco",
@@ -24,10 +25,10 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    de = 12,
-    para = 86,
+    de = 0,
+    para = null,
     valorTexto = null,
-    rotulo = "INTENSIDADE",
+    rotulo = "",
     sub = "",
     cor = "var(--cyan)",
     w = 640,
@@ -35,6 +36,11 @@ export function montar(p = {}) {
     dur = 1.6,
   } = p;
 
+  if (para == null || !Number.isFinite(Number(para))) {
+    throw new Error("medidor-cinema: falta `para` numérico de 0 a 100 (ex.: para: 92)");
+  }
+
+  const semAnim = at === null;
   const uid = `mc-${++seq}`;
   const v0 = Math.max(0, Math.min(100, Number(de) || 0));
   const v1 = Math.max(0, Math.min(100, Number(para) || 0));
@@ -47,13 +53,13 @@ export function montar(p = {}) {
   else estilo.push(`width:${px(w)}`);
 
   const html = `
-  <div id="${uid}" class="mc-card" style="${estilo.join(";")}">
-    <div class="mc-label t-body" style="color:${cor}">${esc(rotulo)}</div>
+  <div id="${uid}"${idAttr(p)} class="mc-card" style="${estilo.join(";")}">
+    ${rotulo ? `<div class="mc-label t-body" style="color:${cor}">${esc(rotulo)}</div>` : ""}
     <div class="mc-gauge">
       <svg class="mc-svg" viewBox="0 0 420 240" data-layout-ignore>
         <path d="M 40 210 A 170 170 0 0 1 380 210" fill="none" stroke="rgba(var(--line-rgb),0.22)" stroke-width="22" stroke-linecap="round"/>
-        <path class="mc-arc" d="M 40 210 A 170 170 0 0 1 380 210" fill="none" stroke="${cor}" stroke-width="22" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1.1" stroke-dashoffset="${off0}"/>
-        <g class="mc-needle">
+        <path class="mc-arc" d="M 40 210 A 170 170 0 0 1 380 210" fill="none" stroke="${cor}" stroke-width="22" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1.1" stroke-dashoffset="${semAnim ? off1 : off0}"/>
+        <g class="mc-needle"${semAnim ? ` transform="rotate(${ang1} 210 210)"` : ""}>
           <line x1="210" y1="210" x2="210" y2="66" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/>
           <circle cx="210" cy="210" r="14" fill="${cor}"/>
         </g>
@@ -63,7 +69,9 @@ export function montar(p = {}) {
     ${sub ? `<div class="mc-sub t-body">${esc(sub)}</div>` : ""}
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

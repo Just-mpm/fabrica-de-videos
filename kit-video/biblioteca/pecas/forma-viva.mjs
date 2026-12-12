@@ -7,7 +7,7 @@
         tensionados e texto central nítido.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "forma-viva",
@@ -27,9 +27,9 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    etapa1 = "Vamos começar",
-    etapa2 = "Com um sistema",
-    etapa3 = "Crie ritmo",
+    etapa1 = "",
+    etapa2 = "",
+    etapa3 = "",
     cor1 = "#00d4ff",
     cor2 = "#4f6bff",
     at = 0.15,
@@ -37,6 +37,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!String(etapa1).trim() && !String(etapa2).trim() && !String(etapa3).trim()) {
+    throw new Error('forma-viva: informe ao menos `etapa1` (ex.: etapa1: "Início", etapa2: "Sistema", etapa3: "Ritmo")');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -47,7 +52,7 @@ export function montar(p = {}) {
     : `position:absolute;left:0;top:0;width:${W}px;height:${H}px`;
 
   const html = `
-  <div id="${uid}" class="fv-wrap" style="${boxStyle}" data-layout-allow-overflow>
+  <div id="${uid}"${idAttr(p)} class="fv-wrap" style="${boxStyle}" data-layout-allow-overflow>
     <svg class="fv-svg" viewBox="0 0 1200 720" width="1200" height="720" data-layout-ignore>
       <defs>
         <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -98,7 +103,16 @@ export function montar(p = {}) {
     </div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? `
+    {
+      const box = S.querySelector('#${uid}');
+      if (box) {
+        tl.set([box.querySelector('.fv-s1'), box.querySelector('.fv-s2'), box.querySelector('.fv-l1'), box.querySelector('.fv-l2')].filter(Boolean), { opacity: 0 }, 0);
+        tl.set(box.querySelectorAll('.fv-tether-top, .fv-tether-bot'), { strokeDashoffset: 0 }, 0);
+      }
+    }`
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

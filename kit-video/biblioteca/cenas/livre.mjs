@@ -5,6 +5,7 @@
 
 import { htmlDePecas } from "../pecas/index.mjs";
 import { LAYOUTS_CINEMA, aplicarLayoutCinema } from "./layouts-cinema.mjs";
+import { sugerirMaisProximo, criarDiagnostico } from "../../motor/validar.mjs";
 
 export const contrato = {
   nome: "livre",
@@ -69,11 +70,27 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
   const usarAmbiente = modoCinema && ambiente !== false && !temFundoProprio;
   const htmlAmbiente = usarAmbiente ? '<div class="lv-ambiente" data-layout-ignore></div>' : "";
 
+  const avisos = [];
   let camCfg = null;
   if (camera === false || temFim) {
     camCfg = null;
   } else if (typeof camera === "string") {
-    camCfg = PRESETS_CAMERA[camera] ?? PRESETS_CAMERA.aproximar;
+    if (PRESETS_CAMERA[camera]) {
+      camCfg = PRESETS_CAMERA[camera];
+    } else {
+      const validas = Object.keys(PRESETS_CAMERA);
+      const sug = sugerirMaisProximo(camera, validas, 3);
+      avisos.push(
+        criarDiagnostico({
+          codigo: "CAMERA_DESCONHECIDA",
+          onde: id,
+          campo: "camera",
+          mensagem: `preset de câmera "${camera}" não existe (usando "aproximar")${sug ? ` — você quis dizer "${sug}"?` : ""}`,
+          fix: `Use um dos presets válidos: ${validas.join(", ")}`,
+        }),
+      );
+      camCfg = PRESETS_CAMERA.aproximar;
+    }
   } else if (camera && typeof camera === "object") {
     camCfg = camera;
   } else if (modoCinema && camera == null) {
@@ -184,6 +201,7 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
     ${embrulharConteudo(`${moldura ? '<div class="moldura" data-layout-ignore></div>' : ""}\n${htmlAbs}\n${htmlFluxo}`)}
   </div>`,
       script: camScript,
+      avisos,
     };
   }
 
@@ -214,6 +232,7 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
     ${embrulharConteudo(`${moldura ? '<div class="moldura" data-layout-ignore></div>' : ""}\n${htmlAbs}\n${htmlFlex}`)}
   </div>`,
         script: camScript,
+        avisos,
       };
     }
   }
@@ -231,11 +250,53 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
   });
 
   for (const p of comMargem) {
-    if (p.x != null && (p.x < -200 || p.x > W)) {
-      console.log(`[livre] ${id}: peça "${p.tipo}" com x=${p.x} fora do quadro`);
+    if (!p || PECAS_FUNDO_PROPRIO.has(p.tipo)) continue;
+    const xNum = typeof p.x === "number" && Number.isFinite(p.x) ? p.x : null;
+    const yNum = typeof p.y === "number" && Number.isFinite(p.y) ? p.y : null;
+    const wNum = typeof p.w === "number" && Number.isFinite(p.w) ? p.w : null;
+
+    if (xNum != null && (xNum < -200 || xNum > W)) {
+      avisos.push(
+        criarDiagnostico({
+          codigo: "PECA_FORA_DA_TELA",
+          onde: id,
+          campo: `${p.tipo}.x`,
+          mensagem: `peça "${p.tipo}" com x=${xNum} fora do quadro (${W}px)`,
+          fix: `Use layout automático (palco/split/mural/trio/pilha), x: "centro" ou 0 <= x < ${W}.`,
+        }),
+      );
+    } else if (xNum != null && wNum != null && xNum + wNum > W + 40) {
+      avisos.push(
+        criarDiagnostico({
+          codigo: "PECA_FORA_DA_TELA",
+          onde: id,
+          campo: `${p.tipo}.w`,
+          mensagem: `peça "${p.tipo}" estoura a borda direita (x=${xNum} + w=${wNum} = ${xNum + wNum} > ${W}px)`,
+          fix: `Reduza w para <= ${Math.max(200, W - xNum - 60)} ou use layout automático.`,
+        }),
+      );
     }
-    if (p.y != null && (p.y < -200 || p.y > H)) {
-      console.log(`[livre] ${id}: peça "${p.tipo}" com y=${p.y} fora do quadro`);
+
+    if (yNum != null && (yNum < -200 || yNum > H)) {
+      avisos.push(
+        criarDiagnostico({
+          codigo: "PECA_FORA_DA_TELA",
+          onde: id,
+          campo: `${p.tipo}.y`,
+          mensagem: `peça "${p.tipo}" com y=${yNum} fora do quadro (${H}px)`,
+          fix: `Ajuste y para dentro da altura útil (0..${H}) ou use layout automático.`,
+        }),
+      );
+    } else if (formato === "9:16" && yNum != null && p.tipo !== "figura" && (yNum < 120 || yNum > H - 260)) {
+      avisos.push(
+        criarDiagnostico({
+          codigo: "PECA_FORA_SAFE_ZONE",
+          onde: id,
+          campo: `${p.tipo}.y`,
+          mensagem: `peça "${p.tipo}" com y=${yNum} invade a área de UI/legenda do Shorts 9:16 (recomendado 240..${H - 380})`,
+          fix: `Use layout: "palco" | "pilha" | "split" ou mantenha y entre 240 e ${H - 380}.`,
+        }),
+      );
     }
   }
 
@@ -245,5 +306,6 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
     ${embrulharConteudo(`${moldura ? '<div class="moldura" data-layout-ignore></div>' : ""}\n${htmlDePecas(comMargem, { formato, larguraUtil })}`)}
   </div>`,
     script: camScript,
+    avisos,
   };
 }

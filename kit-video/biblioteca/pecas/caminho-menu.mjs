@@ -4,10 +4,11 @@
    Detalhes) com acendimento sequencial e conectores animados.
    ============================================================ */
 
-import { envolver, px } from "./base.mjs";
+import { envolver, idAttr, px } from "./base.mjs";
 
 export const contrato = {
   nome: "caminho-menu",
+  camada: "core",
   funcao:
     "breadcrumb de caminho de configurações ou menu com acendimento sequencial em pílulas conectadas",
   usa: "passos [], titulo, orientacao (vertical|horizontal), cor, at, passo, w, x, y",
@@ -25,8 +26,8 @@ let seqMenu = 0;
 
 export function montar(p = {}) {
   const {
-    passos = ["Configurações", "Geral", "Detalhes"],
-    titulo = "ONDE CONFERIR",
+    passos = [],
+    titulo = "",
     orientacao = "vertical",
     cor = "var(--cyan)",
     at = 0.25,
@@ -34,10 +35,15 @@ export function montar(p = {}) {
     w = null,
   } = p;
 
+  const lista = Array.isArray(passos) ? passos : [];
+  if (lista.length === 0) {
+    throw new Error('caminho-menu: falta `passos` (ex.: ["Configurações", "Geral", "Utilização"])');
+  }
+
   seqMenu += 1;
   const uid = `cm-${seqMenu}`;
+  const semAnim = at === null;
   const atNum = Number.isFinite(Number(at)) ? Number(at) : 0.25;
-  const lista = Array.isArray(passos) ? passos : [];
   const horiz = orientacao === "horizontal";
 
   const itensHtml = lista
@@ -55,14 +61,16 @@ export function montar(p = {}) {
     .join("");
 
   const larguraStyle = w != null ? `width:${px(w)};` : "";
-  const corpo = `<div class="cm-wrap" id="${uid}" style="${larguraStyle}">
+  const corpo = `<div class="cm-wrap" id="${uid}"${idAttr(p)} style="${larguraStyle}">
       ${titulo ? `<div class="cm-hdr" data-layout-ignore style="color:${cor}">${esc(titulo)}</div>` : ""}
       <div class="cm-lista ${horiz ? "cm-horiz" : "cm-vert"}">
         ${itensHtml}
       </div>
     </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     (() => {
       const root = S.querySelector('#${uid}');
       if (!root) return;

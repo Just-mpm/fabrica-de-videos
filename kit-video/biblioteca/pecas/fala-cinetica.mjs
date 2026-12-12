@@ -8,10 +8,11 @@
    Entrada palavra-a-palavra com blur-slide determinístico.
    ============================================================ */
 
-import { envolver, px } from "./base.mjs";
+import { envolver, idAttr, px } from "./base.mjs";
 
 export const contrato = {
   nome: "fala-cinetica",
+  camada: "core",
   funcao:
     "tipografia cinética editorial mista no palco principal (leve + bold glow + itálico acento + tachado) com entrada palavra a palavra",
   usa:
@@ -78,9 +79,13 @@ export function montar(p = {}) {
 
   seqFk += 1;
   const uid = `fk-${seqFk}`;
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const fontSize = tamanho ?? (vertical ? 48 : 66);
   const listaLinhas = Array.isArray(linhas) && linhas.length ? linhas : String(texto || "").split("\n");
+  if (!listaLinhas.some((l) => String(l).trim())) {
+    throw new Error('fala-cinetica: falta `texto` ou `linhas`');
+  }
   const atNum = Number.isFinite(Number(at)) ? Number(at) : 0.15;
 
   const linhasHtml = listaLinhas
@@ -105,11 +110,13 @@ export function montar(p = {}) {
     .join("");
 
   const larguraStyle = w != null ? `width:${px(w)};` : "";
-  const corpo = `<div class="fk-wrap" id="${uid}" style="${larguraStyle}font-size:${px(fontSize)};text-align:${alinhar};color:${cor}">
+  const corpo = `<div class="fk-wrap" id="${uid}"${idAttr(p)} style="${larguraStyle}font-size:${px(fontSize)};text-align:${alinhar};color:${cor}">
       ${linhasHtml}
     </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     (() => {
       const root = S.querySelector('#${uid}');
       if (!root) return;

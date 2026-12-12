@@ -8,7 +8,7 @@
        de luz crescente revelando a assinatura/título.
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "feixe-luz",
@@ -28,7 +28,7 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    texto = "O poder da luz",
+    texto = "",
     sub = "",
     modo = "cone",
     cor1 = "#ff4fd8",
@@ -39,6 +39,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!String(texto).trim()) {
+    throw new Error('feixe-luz: falta `texto` (ex.: texto: "O detalhe oculto")');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -49,7 +54,7 @@ export function montar(p = {}) {
 
   if (modo === "horizonte") {
     const html = `
-    <div id="${uid}" class="fl-wrap fl-horizonte" style="${boxStyle}" data-layout-allow-overflow>
+    <div id="${uid}"${idAttr(p)} class="fl-wrap fl-horizonte" style="${boxStyle}" data-layout-allow-overflow>
       <div class="fl-h-glow" data-layout-ignore></div>
       <div class="fl-h-bloom" data-layout-ignore></div>
       <div class="fl-h-line" data-layout-ignore></div>
@@ -60,7 +65,9 @@ export function montar(p = {}) {
       <div class="fl-h-floor" data-layout-ignore></div>
     </div>`;
 
-    const script = `
+    const script = semAnim
+      ? ""
+      : `
       {
         const box = S.querySelector('#${uid}');
         if (box) {
@@ -124,7 +131,7 @@ export function montar(p = {}) {
 
   // Modo padrão: "cone" — feixe volumétrico com aberração cromática que varre do alto e revela o texto
   const html = `
-  <div id="${uid}" class="fl-wrap fl-cone" style="${boxStyle}" data-layout-allow-overflow>
+  <div id="${uid}"${idAttr(p)} class="fl-wrap fl-cone" style="${boxStyle}" data-layout-allow-overflow>
     <div class="fl-beam-rig" data-layout-ignore>
       <div class="fl-beam-edge-a" style="background:conic-gradient(from 154deg at 50% 50%, transparent 0deg, ${cor1} 22deg, transparent 48deg)"></div>
       <div class="fl-beam-core" style="background:conic-gradient(from 160deg at 50% 50%, transparent 0deg, rgba(255,255,255,0.92) 16deg, ${cor2} 32deg, transparent 48deg)"></div>
@@ -143,7 +150,9 @@ export function montar(p = {}) {
 
   const t0Num = Number(at);
   const visivelNoZero = t0Num <= 0.05;
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

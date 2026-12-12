@@ -108,7 +108,7 @@ test("v5 compila montagem completa zero-x/y com novos mundos, layouts e transiç
         transicao: "flash-luz",
         valores: {
           layout: "palco",
-          pecas: [{ tipo: "linha-historia", titulo: "LINHA DO TEMPO" }],
+          pecas: [{ tipo: "linha-historia", titulo: "LINHA DO TEMPO", marcos: [{ ano: "2024", titulo: "Início" }, { ano: "2026", titulo: "Hoje" }] }],
         },
       },
       {
@@ -119,13 +119,13 @@ test("v5 compila montagem completa zero-x/y com novos mundos, layouts e transiç
         transicao: "rasgo",
         valores: {
           layout: "palco",
-          pecas: [{ tipo: "spotlight-foto", src: "assets/imagens/demo-v4-mesa.jpg", rotulo: "Detalhe" }],
+          pecas: [{ tipo: "spotlight-foto", src: "assets/logomarca.png", rotulo: "Detalhe" }],
         },
       },
     ],
   };
 
-  const res = await compilarFilme(film, { kitDir: KIT_DIR, semDom: true });
+  const res = await compilarFilme(film, { kitDir: KIT_DIR, medirDom: false });
   assert.equal(res.erros.length, 0, `não deve ter erros: ${JSON.stringify(res.erros)}`);
   assert.equal(res.mapa.transicoes.length, 3);
   assert.ok(res.composicoes.get("v2").includes('data-tema="ciencia"'));
@@ -179,14 +179,14 @@ test("grafico-linha, card-perfil, layout flex split e gerador novo-video funcion
           layout: "split",
           pecas: [
             { tipo: "card-perfil", nome: "Thomas Edison", sub: "1847–1931" },
-            { tipo: "grafico-linha", titulo: "CRESCIMENTO", variacao: "+340%" },
+            { tipo: "grafico-linha", titulo: "CRESCIMENTO", variacao: "+340%", pontos: [{ rotulo: "T1", valor: 20 }, { rotulo: "T2", valor: 90 }] },
           ],
         },
       },
     ],
   };
 
-  const res = await compilarFilme(film, { kitDir: KIT_DIR, semDom: true });
+  const res = await compilarFilme(film, { kitDir: KIT_DIR, medirDom: false });
   assert.equal(res.erros.length, 0, `não deve ter erros: ${JSON.stringify(res.erros)}`);
   const html = res.composicoes.get("gp1");
   assert.ok(html.includes("lv-flex-row"), "split em 16:9 deve centralizar verticalmente via .lv-flex-row");

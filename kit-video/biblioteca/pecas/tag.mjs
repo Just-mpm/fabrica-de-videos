@@ -3,6 +3,7 @@ import { entrada, envolver, px } from "./base.mjs";
 
 export const contrato = {
   nome: "tag",
+  camada: "core",
   funcao: "rótulo pequeno em mono, com ponto de luz: contexto, categoria, 'parte 1', 'teste real'",
   usa: "texto, tamanho, cor, ponto, espacamento, x, y, at, anim",
   naoFaz: "frase inteira; a tag é etiqueta, não argumento",

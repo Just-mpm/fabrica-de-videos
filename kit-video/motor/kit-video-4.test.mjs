@@ -90,7 +90,7 @@ test("v4 compila cenas com temas, câmera viva, scripts de peças e look global"
     ],
   };
 
-  const res = await compilarFilme(film, { kitDir: KIT_DIR, semDom: true });
+  const res = await compilarFilme(film, { kitDir: KIT_DIR, medirDom: false });
   assert.equal(res.erros.length, 0, `não deve ter erros: ${JSON.stringify(res.erros)}`);
   assert.ok(res.indexHtml.includes("cinema-look"), "look global deve injetar overlay cinema-look");
 
@@ -166,7 +166,7 @@ test("v4.2 suporta cena.transicao, sfxAuto global, x:'centro', presets e canvas 
         valores: {
           pecas: [
             { tipo: "papel-rasgado", texto: "Centralizado", x: "centro", y: 200, w: 800, at: 0.2 },
-            { tipo: "comparador-cinema", at: 0.3 },
+            { tipo: "comparador-cinema", esq: { titulo: "A" }, dir: { titulo: "B" }, at: 0.3 },
           ],
         },
       },
@@ -186,7 +186,7 @@ test("v4.2 suporta cena.transicao, sfxAuto global, x:'centro', presets e canvas 
     ],
   };
 
-  const res = await compilarFilme(film, { kitDir: KIT_DIR, semDom: true });
+  const res = await compilarFilme(film, { kitDir: KIT_DIR, medirDom: false });
   assert.equal(res.erros.length, 0, `não deve ter erros: ${JSON.stringify(res.erros)}`);
   assert.equal(res.mapa.transicoes.length, 2, "deve gerar 2 transições a partir de cena.transicao");
   assert.ok(res.indexHtml.includes("sfx-01"), "sfxAuto: true deve injetar SFX automáticos");

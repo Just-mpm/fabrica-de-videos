@@ -5,7 +5,7 @@
    badge de distância/info — 100% determinístico e responsivo.
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "mapa-rota",
@@ -25,11 +25,11 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    origem = "Livermore, CA",
-    destino = "Nova York, NY",
-    coordOrigem = "37.68° N · 121.76° W",
-    coordDestino = "40.71° N · 74.00° W",
-    distancia = "4.050 km",
+    origem = "",
+    destino = "",
+    coordOrigem = "",
+    coordDestino = "",
+    distancia = "",
     cor = "var(--cyan)",
     w = null,
     h = null,
@@ -38,6 +38,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!String(origem).trim() || !String(destino).trim()) {
+    throw new Error('mapa-rota: informe `origem` e `destino` (ex.: origem: "São Paulo", destino: "Tóquio")');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const uid = `mr-${++seq}`;
@@ -47,8 +52,10 @@ export function montar(p = {}) {
     ? `position:absolute;${caixa({ ...p, w: larg, h: alt })}`
     : `position:absolute;left:${Math.round((W - larg) / 2)}px;top:${vertical ? 460 : 210}px;width:${px(larg)};height:${px(alt)}`;
 
+  const dashOffset = semAnim ? "0" : "1.1";
+  const pinOp = semAnim ? "1" : "0";
   const html = `
-  <div id="${uid}" class="mr-wrap" style="${boxStyle}">
+  <div id="${uid}"${idAttr(p)} class="mr-wrap" style="${boxStyle}">
     <div class="mr-grid" data-layout-ignore></div>
     <svg class="mr-svg" viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid meet" data-layout-ignore>
       <!-- Contornos topográficos estilizados -->
@@ -57,14 +64,14 @@ export function montar(p = {}) {
       <path d="M-40 120 Q 260 170 580 110 T 1260 150" fill="none" stroke="rgba(var(--line-rgb),0.12)" stroke-width="1.5"/>
 
       <!-- Rota curva luminosa -->
-      <path class="mr-route-glow" d="M 220 360 Q 600 90 980 210" fill="none" stroke="${cor}" stroke-width="10" opacity="0.28" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
-      <path class="mr-route" d="M 220 360 Q 600 90 980 210" fill="none" stroke="${cor}" stroke-width="4" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+      <path class="mr-route-glow" d="M 220 360 Q 600 90 980 210" fill="none" stroke="${cor}" stroke-width="10" opacity="0.28" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="${dashOffset}"/>
+      <path class="mr-route" d="M 220 360 Q 600 90 980 210" fill="none" stroke="${cor}" stroke-width="4" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="${dashOffset}"/>
 
       <!-- Pinos -->
       <circle class="mr-ring-a" cx="220" cy="360" r="24" fill="none" stroke="${cor}" stroke-width="2.5" opacity="0"/>
-      <circle class="mr-pin-a" cx="220" cy="360" r="10" fill="${cor}" opacity="0"/>
+      <circle class="mr-pin-a" cx="220" cy="360" r="10" fill="${cor}" opacity="${pinOp}"/>
       <circle class="mr-ring-b" cx="980" cy="210" r="26" fill="none" stroke="${cor}" stroke-width="2.5" opacity="0"/>
-      <circle class="mr-pin-b" cx="980" cy="210" r="11" fill="${cor}" opacity="0"/>
+      <circle class="mr-pin-b" cx="980" cy="210" r="11" fill="${cor}" opacity="${pinOp}"/>
     </svg>
 
     <div class="mr-tag mr-tag-a">
@@ -80,7 +87,9 @@ export function montar(p = {}) {
     </div>
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

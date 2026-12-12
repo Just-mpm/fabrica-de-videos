@@ -5,10 +5,11 @@
    vencedor. Adapta-se a 16:9 (lado a lado) e 9:16 (topo/base).
    ============================================================ */
 
-import { caixa, posicionada } from "./base.mjs";
+import { caixa, idAttr, posicionada } from "./base.mjs";
 
 export const contrato = {
   nome: "comparador-cinema",
+  camada: "core",
   funcao: "comparação cinematográfica em tela dividida com feixe divisório luminoso e destaque no vencedor",
   usa: "esq {tag, titulo, texto, valor}, dir {tag, titulo, texto, valor}, vencedor (esq|dir|nenhum), corEsq, corDir, x, y, w, h, at, dur",
   naoFaz: "não usar mais de 2 colunas/lados (para 3+ itens use `lista-cinema`)",
@@ -25,8 +26,8 @@ function esc(s) {
 
 export function montar(p = {}) {
   const {
-    esq = { tag: "ANTES", titulo: "Lâmpada comum", texto: "Filamento fino, alto calor", valor: "1.000 h" },
-    dir = { tag: "DEPOIS", titulo: "Livermore 1901", texto: "Carbono grosso, baixa carga", valor: "1.000.000 h" },
+    esq = null,
+    dir = null,
     vencedor = "dir",
     corEsq = "var(--red)",
     corDir = "var(--cyan)",
@@ -35,6 +36,13 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!esq || typeof esq !== "object" || !dir || typeof dir !== "object") {
+    throw new Error(
+      'comparador-cinema: informe `esq` e `dir` (ou aliases `esquerda` e `direita`), ex.: esq: { tag: "ANTES", titulo: "..." }, dir: { tag: "DEPOIS", titulo: "..." }',
+    );
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const H = vertical ? 1920 : 1080;
@@ -54,7 +62,7 @@ export function montar(p = {}) {
     </div>`;
 
   const html = `
-  <div id="${uid}" class="cmp-wrap${vertical ? " cmp-vert" : ""}" style="${boxStyle}">
+  <div id="${uid}"${idAttr(p)} class="cmp-wrap${vertical ? " cmp-vert" : ""}" style="${boxStyle}">
     ${ladoHtml(esq, "cmp-esq", corEsq, vencedor === "esq")}
     <div class="cmp-divider" data-layout-ignore>
       <div class="cmp-beam"></div>
@@ -63,7 +71,9 @@ export function montar(p = {}) {
     ${ladoHtml(dir, "cmp-dir", corDir, vencedor === "dir")}
   </div>`;
 
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

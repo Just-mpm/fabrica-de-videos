@@ -5,10 +5,11 @@
    de opacidade (mata a cara de bullet list de PowerPoint).
    ============================================================ */
 
-import { caixa, posicionada, px } from "./base.mjs";
+import { caixa, idAttr, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "lista-cinema",
+  camada: "core",
   funcao: "lista cinematográfica de 2 a 5 itens onde o item ativo ganha brilho e barra luminosa enquanto os anteriores recuam",
   usa: "titulo, itens [{titulo, sub, at}], cor, intervalo, x, y, w, at",
   naoFaz: "não usar mais de 5 itens na mesma tela (quebre em duas cenas)",
@@ -26,11 +27,7 @@ function esc(s) {
 export function montar(p = {}) {
   const {
     titulo = "",
-    itens = [
-      { titulo: "Primeiro ponto", sub: "Contexto claro e direto" },
-      { titulo: "Segundo ponto", sub: "Foco automático no que importa" },
-      { titulo: "Terceiro ponto", sub: "Fechamento memorável" },
-    ],
+    itens = [],
     cor = "var(--cyan)",
     intervalo = 0.9,
     at = 0.25,
@@ -38,6 +35,11 @@ export function montar(p = {}) {
     formato = "16:9",
   } = p;
 
+  if (!Array.isArray(itens) || itens.length === 0) {
+    throw new Error('lista-cinema: falta `itens` (array com 2 a 5 objetos `{ titulo, sub }`)');
+  }
+
+  const semAnim = at === null;
   const vertical = formato === "9:16";
   const W = vertical ? 1080 : 1920;
   const uid = `lc-${++seq}`;
@@ -46,9 +48,9 @@ export function montar(p = {}) {
     ? `position:absolute;${caixa({ ...p, w: larg })}`
     : `position:absolute;left:${Math.round((W - larg) / 2)}px;top:${vertical ? 340 : 170}px;width:${px(larg)}`;
 
-  const normItens = (Array.isArray(itens) ? itens : []).map((it, idx) => {
+  const normItens = itens.map((it, idx) => {
     const obj = typeof it === "string" ? { titulo: it } : it || {};
-    const tItem = Number.isFinite(Number(obj.at)) ? Number(obj.at) : +(Number(at) + idx * Number(intervalo)).toFixed(2);
+    const tItem = Number.isFinite(Number(obj.at)) ? Number(obj.at) : +(Number(at ?? 0) + idx * Number(intervalo)).toFixed(2);
     return {
       num: String(idx + 1).padStart(2, "0"),
       titulo: obj.titulo || "",
@@ -72,13 +74,15 @@ export function montar(p = {}) {
     .join("\n");
 
   const html = `
-  <div id="${uid}" class="lc-wrap" style="${boxStyle}">
+  <div id="${uid}"${idAttr(p)} class="lc-wrap" style="${boxStyle}">
     ${titulo ? `<div class="lc-head t-body" style="color:${cor}">${esc(titulo)}</div>` : ""}
     <div class="lc-list">${rowsHtml}</div>
   </div>`;
 
   const temposJson = JSON.stringify(normItens.map((it) => it.at));
-  const script = `
+  const script = semAnim
+    ? ""
+    : `
     {
       const box = S.querySelector('#${uid}');
       if (box) {

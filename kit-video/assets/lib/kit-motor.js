@@ -1,6 +1,16 @@
 /* kit-motor.js — runtime seek-safe do kit-video v3 (gerado pelo build) */
+window.__kitErrors = window.__kitErrors || [];
 window.__kitMotor = function kitMotor(S, cfg, extraFn) {
   if (!S) return gsap.timeline({ paused: true });
+  const cenaId = cfg && cfg.id ? cfg.id : null;
+  const logKitError = (origem, err) => {
+    window.__kitErrors = window.__kitErrors || [];
+    window.__kitErrors.push({
+      origem,
+      cena: cenaId,
+      mensagem: err && err.message ? err.message : String(err),
+    });
+  };
   const dur = Number(cfg.dur) || 0;
   const W = Number(cfg.W) || 1920;
   const H = Number(cfg.H) || 1080;
@@ -299,29 +309,46 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
           : Math.min(1.4, 0.045 * original.length + 0.5);
       const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#%&*';
       const obj = { p: 0 };
-      if (kind === 'maquina') el.textContent = '';
-      tl.to(obj, {
-        p: 1,
-        duration: total,
-        ease: 'none',
-        onUpdate() {
-          if (kind === 'maquina') {
-            const n = Math.floor(obj.p * original.length);
-            el.textContent = original.slice(0, n) + (obj.p < 0.999 ? '|' : '');
-            return;
-          }
-          const reveal = Math.floor(obj.p * original.length);
-          const tick = Math.floor(obj.p * 16);
-          let out = '';
-          for (let i = 0; i < original.length; i += 1) {
-            const ch = original[i];
-            if (i < reveal || ch === ' ') { out += ch; continue; }
-            const seed = (i * 97 + tick * 31 + 7) % 997;
-            out += alphabet[seed % alphabet.length];
-          }
-          el.textContent = out;
+      const renderTexto = (p) => {
+        if (kind === 'maquina') {
+          if (p <= 0) { el.textContent = ''; return; }
+          if (p >= 0.999) { el.textContent = original; return; }
+          const n = Math.floor(p * original.length);
+          el.textContent = original.slice(0, n) + '|';
+          return;
+        }
+        if (p <= 0 && !isSecondary) {
+          el.textContent = '';
+          return;
+        }
+        const reveal = Math.floor(p * original.length);
+        const tick = Math.floor(p * 16);
+        let out = '';
+        for (let i = 0; i < original.length; i += 1) {
+          const ch = original[i];
+          if (i < reveal || ch === ' ') { out += ch; continue; }
+          const seed = (i * 97 + tick * 31 + 7) % 997;
+          out += alphabet[seed % alphabet.length];
+        }
+        el.textContent = out;
+      };
+      renderTexto(0);
+      if (!isSecondary) {
+        tl.set(el, { opacity: 0 }, 0);
+        tl.to(el, { opacity: 1, duration: 0.12 }, at);
+      }
+      tl.fromTo(
+        obj,
+        { p: 0 },
+        {
+          p: 1,
+          duration: total,
+          ease: 'none',
+          immediateRender: true,
+          onUpdate() { renderTexto(obj.p); },
         },
-      }, at);
+        at,
+      );
       return;
     }
 
@@ -449,13 +476,17 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
       if (Array.isArray(lista)) {
         lista.forEach((passo) => applyStep(el, passo, true));
       }
-    } catch {
-      // ignora JSON inválido
+    } catch (err) {
+      logKitError('data-passos', err);
     }
   });
 
   if (typeof extraFn === 'function') {
-    extraFn(S, tl, { dur, W, H });
+    try {
+      extraFn(S, tl, { dur, W, H });
+    } catch (err) {
+      logKitError('extraFn', err);
+    }
   }
 
   const clock = gsap.timeline({ paused: true });

@@ -8,6 +8,7 @@ import { caixa, entrada, posicionada, px } from "./base.mjs";
 
 export const contrato = {
   nome: "notificacao-cinema",
+  camada: "core",
   funcao: "notificação ou alerta tátil com ícone, remetente, hora e mensagem entrando com física elástica",
   usa: "app, hora, titulo, mensagem, cor, x, y, w, at, anim",
   naoFaz: "não usar textos de vários parágrafos",
@@ -23,14 +24,18 @@ function esc(s) {
 export function montar(p = {}) {
   const {
     app = "ALERTA",
-    hora = "agora",
-    titulo = "Nova atualização",
-    mensagem = "O mercado reagiu em segundos.",
+    hora = "",
+    titulo = "",
+    mensagem = "",
     cor = "var(--cyan)",
     w = 760,
     at = 0.25,
     anim = "elastico",
   } = p;
+
+  if (!String(titulo).trim() && !String(mensagem).trim()) {
+    throw new Error('notificacao-cinema: informe `titulo` ou `mensagem`');
+  }
 
   const estilo = [];
   if (posicionada(p)) estilo.push("position:absolute", caixa({ ...p, w }));

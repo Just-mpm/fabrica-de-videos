@@ -19,6 +19,7 @@ export const MIN_JANELA = 10;
 
 export const contrato = {
   nome: "fim",
+  camada: "core",
   funcao: "cartão final: avatar do canal, nome, slot 16:9 do próximo vídeo e botão de inscrever",
   usa: "titulo, sub, avatar, promessa, rec {rotulo, nota}, inscrever, janela, t {avatar, nome, sub, promessa, slot, play, botao, onda1, onda2, onda3, pulso1, pulso2}, x, y, at, anim",
   naoFaz: "mais de um slot de recomendação; texto corrido; concorrer com a última frase da narração",

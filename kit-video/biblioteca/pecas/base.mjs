@@ -30,6 +30,12 @@ function escapeAttr(v) {
     .replace(/>/g, "&gt;");
 }
 
+export function idAttr(p = {}) {
+  return p && p.id != null && String(p.id).trim()
+    ? ` data-peca-id="${escapeAttr(String(p.id).trim())}"`
+    : "";
+}
+
 function ehPassoAnim(item) {
   return Boolean(item && typeof item === "object" && (item.at !== undefined || item.anim !== undefined));
 }
