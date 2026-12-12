@@ -85,6 +85,12 @@ import * as notificacaoCinema from "./notificacao-cinema.mjs";
 import * as medidorCinema from "./medidor-cinema.mjs";
 import * as graficoLinha from "./grafico-linha.mjs";
 import * as cardPerfil from "./card-perfil.mjs";
+import * as clipeCitacao from "./clipe-citacao.mjs";
+import * as provaTela from "./prova-tela.mjs";
+import * as falaCinetica from "./fala-cinetica.mjs";
+import * as carimboImpacto from "./carimbo-impacto.mjs";
+import * as caminhoMenu from "./caminho-menu.mjs";
+import * as quizComentarios from "./quiz-comentarios.mjs";
 import { caixaDeProsa } from "../prosa.mjs";
 import { posicionada } from "./base.mjs";
 
@@ -163,6 +169,12 @@ export const PECAS = {
   "medidor-cinema": medidorCinema,
   "grafico-linha": graficoLinha,
   "card-perfil": cardPerfil,
+  "clipe-citacao": clipeCitacao,
+  "prova-tela": provaTela,
+  "fala-cinetica": falaCinetica,
+  "carimbo-impacto": carimboImpacto,
+  "caminho-menu": caminhoMenu,
+  "quiz-comentarios": quizComentarios,
 };
 
 /* CSS e scripts das peças, por cena: cada `montar` acrescenta aqui e o compilador

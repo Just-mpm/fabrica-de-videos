@@ -365,6 +365,41 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
       return;
     }
 
+    if (kind === 'tachar') {
+      const cor = step.cor || el.dataset.cor || 'var(--red, #ff4d6d)';
+      const grossura = Number.isFinite(num(step.escala ?? el.dataset.escala)) ? num(step.escala ?? el.dataset.escala) : 6;
+      const rot = Number.isFinite(num(step.rot ?? el.dataset.rot)) ? num(step.rot ?? el.dataset.rot) : -1.2;
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      let linha = el.querySelector(':scope > .kit-tachar-linha');
+      if (!linha) {
+        linha = document.createElement('span');
+        linha.className = 'kit-tachar-linha';
+        linha.setAttribute('data-layout-ignore', '');
+        linha.style.background = cor;
+        linha.style.height = grossura + 'px';
+        linha.style.boxShadow = '0 0 18px ' + cor;
+        el.appendChild(linha);
+      }
+      tl.set(linha, { scaleX: 0, opacity: 0, rotation: rot, transformOrigin: 'left center' }, 0);
+      tl.fromTo(
+        linha,
+        { scaleX: 0, opacity: 0.95, rotation: rot },
+        {
+          scaleX: 1,
+          opacity: 1,
+          rotation: rot,
+          duration: Number.isFinite(durAttr) ? durAttr : 0.36,
+          ease: easeAttr || 'power3.out',
+          immediateRender: false,
+        },
+        at
+      );
+      if (el.dataset.apagar !== 'false') {
+        tl.to(el, { opacity: 0.62, duration: 0.28, ease: 'power1.out', immediateRender: false }, at + 0.12);
+      }
+      return;
+    }
+
     const spec = (kinds[kind] || kinds.rise)(el, step);
     const target = targetsFor(el, kind);
     const from = Object.assign({}, spec.from);

@@ -339,6 +339,7 @@ antes da regra — o detalhe e as isenções estão em `COMO-CRIAR.md` § 0d.
 ## Direção Cinema-First (na raiz) & Papel do Personagem
 
 - **Toda cena já nasce cinematográfica por padrão:** o motor ativa automaticamente `cinema-look` (grão + vinheta), câmera viva alternada por cena, iluminação ambiente (`.lv-ambiente`) em cenas sem fundo próprio, transições suaves nos cortes e `sfxAuto` (quando os WAVs existem). Não é preciso lembrar de ligar flags manuais — para desligar em algum caso pontual, passe `producao: "cru"` no filme ou `camera: false` / `cinemaLook: false` / `transicaoAuto: false`.
+- **Recursos Editoriais & Prova Real v5.1:** 6 peças novas (`clipe-citacao`, `prova-tela`, `fala-cinetica`, `carimbo-impacto`, `caminho-menu`, `quiz-comentarios`), overlay `trilha-capitulos` (barra de pílulas no topo), polaridade clara parametrizável (`tema: "claro-tech"`) + transição `flash-tema`, gesto `tachar` em `kit-motor.js` e `camera: { keyframes: [...] }` no bloco `livre`.
 - **Personagem é complemento, nunca limite:** a peça `figura` (mascote/personagem) deve entrar **apenas quando a expressão ou reação dele soma à narrativa** — nunca por hábito em 100% das cenas. Priorize composições cinematográficas cheias (auto-layouts `palco`, `split`, `mural`, `trio`, imagens em tela cheia, gráficos animados, tipografia cinética, `spotlight-foto`, `mapa-rota`, `canvas` 2.5D).
 
 ---

@@ -36,6 +36,7 @@ import * as trZoomCorte from "../biblioteca/transicoes/zoom-corte.mjs";
 import * as trFlashLuz from "../biblioteca/transicoes/flash-luz.mjs";
 import * as trRasgo from "../biblioteca/transicoes/rasgo.mjs";
 import * as trPersiana from "../biblioteca/transicoes/persiana.mjs";
+import * as trFlashTema from "../biblioteca/transicoes/flash-tema.mjs";
 
 import * as ovBarraProgresso from "../biblioteca/overlays/barra-progresso.mjs";
 import * as ovCanto from "../biblioteca/overlays/canto.mjs";
@@ -45,6 +46,7 @@ import * as ovRabisco from "../biblioteca/overlays/rabisco.mjs";
 import * as ovFaisca from "../biblioteca/overlays/faisca.mjs";
 import * as ovLegenda from "../biblioteca/overlays/legenda.mjs";
 import * as ovCinemaLook from "../biblioteca/overlays/cinema-look.mjs";
+import * as ovTrilhaCapitulos from "../biblioteca/overlays/trilha-capitulos.mjs";
 
 import { PECAS, cssDePecas, scriptsDePecas } from "../biblioteca/pecas/index.mjs";
 import { MIN_JANELA } from "../biblioteca/pecas/fim.mjs";
@@ -75,6 +77,7 @@ export const TRANSICOES = {
   "flash-luz": trFlashLuz,
   rasgo: trRasgo,
   persiana: trPersiana,
+  "flash-tema": trFlashTema,
 };
 
 export const OVERLAYS = {
@@ -86,6 +89,7 @@ export const OVERLAYS = {
   faisca: ovFaisca,
   legenda: ovLegenda,
   "cinema-look": ovCinemaLook,
+  "trilha-capitulos": ovTrilhaCapitulos,
 };
 
 const CHAVES_TEMPO_CENA = new Set(["at", "at2", "marcaAt"]);

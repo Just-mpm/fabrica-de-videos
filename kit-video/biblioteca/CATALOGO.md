@@ -28,6 +28,7 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 | `flash-luz` | queimado orgânico de película (light leak) quente ou frio que dissolve o corte | 0.55–0.85 s |
 | `rasgo` | duas folhas com borda rasgada fecham sobre o corte e se abrem revelando a próxima cena | 0.5–0.75 s |
 | `persiana` | lâminas cinematográficas paralelas estilo trailer que fecham e abrem revelando a próxima cena | 0.5–0.75 s |
+| `flash-tema` | flash horizontal rápido de luz para alternar polaridade de tema (escuro ↔ claro) | 0.32–0.45 s |
 
 ## Overlays
 
@@ -41,6 +42,7 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 | `faisca` | as três risquinhas amarelas da marca: surpresa, ideia, 'uau' | 0,6–1,2 s |
 | `legenda` | legenda dinâmica sincronizada por palavra (karaokê, bloco ou minimal) para 16:9 e 9:16 | — |
 | `cinema-look` | camada de direção de fotografia: grão de película determinístico, vinheta, letterbox, light leak e pulsos de impacto | cena ou vídeo inteiro |
+| `trilha-capitulos` | barra de pílulas nomeadas no topo indicando capítulos concluídos, ativo e futuros | 2,5–6 s (ou o bloco inteiro com persistente: true) |
 
 ## Peças (o desenho)
 
@@ -120,3 +122,9 @@ O kit oferece três blocos de cena: `livre` (2D ágil no quadro fixo), `canvas` 
 | `medidor-cinema` | medidor semicircular cinematográfico com arco luminoso e agulha física animada de 0 a 100 | de, para, valorTexto, rotulo, sub, cor, x, y, w, at, dur | não aceita valores fora da escala 0–100 para o ângulo do arco |
 | `grafico-linha` | gráfico de linha cinematográfico com curva desenhada ao vivo, área luminosa e selo de variação | titulo, variacao, pontos [{rotulo, valor}], cor, x, y, w, at, dur | não usar menos de 2 pontos ou mais de 8 pontos |
 | `card-perfil` | ficha cinematográfica de pessoa, empresa ou conceito com retrato, nome, subtítulo e fatos-chave | nome, sub, src, fatos [], cor, x, y, w, at, dur | não usar mais de 4 fatos na mesma ficha |
+| `clipe-citacao` | reproduz clipe de vídeo de referência com badge de crédito/fonte, inclinação 3D opcional, punch-in (zooms) e destaques com cursor | src, durVideo, startVideo, mediaStart, credito, timestamp, titulo, etapa, modo (palco\|janela\|full), rotY, ratio, w, h, zooms [{at,dur,scale,ox,oy}], destaques [{x,y,w,h,at,ate,cor,rotulo,cursor}], legenda, x, y, at, anim | reproduzir áudio interno do clipe (sempre mudo; áudio entra na trilha da montagem); usar backdrop-filter em 3D |
+| `prova-tela` | janela 3D de captura de tela (ou vídeo) com passos declarativos de punch-in, cursor guiado e bounding box luminoso | src, tipoMidia (imagem\|video), durVideo, startVideo, mediaStart, tituloJanela, credito, rotY, desfocado, ratio, w, h, passos [{at, dur, zoom, ox, oy, caixa:{x,y,w,h,cor,rotulo}, cursor, revelar}], x, y, at, anim | usar backdrop-filter em contexto 3D; animar ou deformar o conteúdo fora de zoom/pan limpos |
+| `fala-cinetica` | tipografia cinética editorial mista no palco principal (leve + bold glow + itálico acento + tachado) com entrada palavra a palavra | texto, linhas, tamanho, passo, at, alinhar (center\|left\|right), cor, corAncora, corEnfase, corTachado, w, x, y | parágrafo longo (máx. 12–16 palavras por quadro para manter leitura rápida) |
+| `carimbo-impacto` | carimbo inclinado posicionável sobre provas ou textos com entrada slam elástica e micro-shake de impacto | texto, sub, tom (alerta\|ok\|ciano\|neutro), cor, tamanho, rot, impacto, x, y, at | frases longas (use 1 a 3 palavras de impacto no texto principal) |
+| `caminho-menu` | breadcrumb de caminho de configurações ou menu com acendimento sequencial em pílulas conectadas | passos [], titulo, orientacao (vertical\|horizontal), cor, at, passo, w, x, y | mais de 5 níveis de menu (mantenha nomes curtos de interface) |
+| `quiz-comentarios` | enquete visual interativa com opções A/B/C em cascata e pílula CTA para comentários antes de uma revelação | pergunta, opcoes [{letra, texto}], cta, cor, at, passo, w, x, y | mais de 4 opções na mesma tela; textos longos dentro das alternativas |

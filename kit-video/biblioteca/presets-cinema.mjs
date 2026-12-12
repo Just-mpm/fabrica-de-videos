@@ -81,6 +81,16 @@ export const PRESETS_CINEMA = {
       vazamento: "quente",
     },
   }),
+  "claro-tech": (formato = "16:9") => ({
+    tema: "claro-tech",
+    sfxAuto: true,
+    look: {
+      grao: 0.025,
+      vinheta: 0.12,
+      letterbox: false,
+      vazamento: false,
+    },
+  }),
 };
 
 export function presetCinema(nome = "documentario", formato = "16:9", overrides = {}) {

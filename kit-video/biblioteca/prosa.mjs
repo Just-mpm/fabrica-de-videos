@@ -100,6 +100,9 @@ const PROSA = new Set([
   "nome",
   "fatos",
   "rotuloB",
+  "credito",
+  "tituloJanela",
+  "cta",
 ]);
 
 /* listas de frases (uma por item) */

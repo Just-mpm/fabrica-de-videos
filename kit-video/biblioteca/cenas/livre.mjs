@@ -83,15 +83,49 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
   let camScript = "";
   const usarCam = Boolean(camCfg);
   if (usarCam) {
-    const z0 = Number.isFinite(Number(camCfg.zoomDe)) ? Number(camCfg.zoomDe) : 1;
-    const z1 = Number.isFinite(Number(camCfg.zoomPara)) ? Number(camCfg.zoomPara) : 1.04;
-    const px0 = Number.isFinite(Number(camCfg.panXDe)) ? Number(camCfg.panXDe) : 0;
-    const px1 = Number.isFinite(Number(camCfg.panX)) ? Number(camCfg.panX) : 0;
-    const py0 = Number.isFinite(Number(camCfg.panYDe)) ? Number(camCfg.panYDe) : 0;
-    const py1 = Number.isFinite(Number(camCfg.panY)) ? Number(camCfg.panY) : 0;
-    const resp = Number.isFinite(Number(camCfg.respiracao)) ? Number(camCfg.respiracao) : 0;
-    const ease = camCfg.ease || "sine.inOut";
-    camScript = `
+    const kfs = Array.isArray(camCfg.keyframes) && camCfg.keyframes.length > 0 ? camCfg.keyframes : null;
+    if (kfs) {
+      const baseScale = Number.isFinite(Number(camCfg.zoomDe)) ? Number(camCfg.zoomDe) : 1;
+      const baseX = Number.isFinite(Number(camCfg.panXDe)) ? Number(camCfg.panXDe) : 0;
+      const baseY = Number.isFinite(Number(camCfg.panYDe)) ? Number(camCfg.panYDe) : 0;
+      const passosJson = JSON.stringify(
+        kfs.map((k) => ({
+          at: Number.isFinite(Number(k.at)) ? Number(k.at) : 0,
+          dur: Number.isFinite(Number(k.dur)) ? Number(k.dur) : 0.65,
+          scale: Number.isFinite(Number(k.scale)) ? Number(k.scale) : baseScale,
+          x: Number.isFinite(Number(k.x)) ? Number(k.x) : 0,
+          y: Number.isFinite(Number(k.y)) ? Number(k.y) : 0,
+          ox: k.ox != null ? String(k.ox) : "50%",
+          oy: k.oy != null ? String(k.oy) : "50%",
+          ease: String(k.ease || "power2.inOut"),
+        })),
+      );
+      camScript = `
+      const camEl = S.querySelector('.lv-cam');
+      if (camEl) {
+        gsap.set(camEl, { x: ${baseX}, y: ${baseY}, scale: ${baseScale}, transformOrigin: '50% 50%' });
+        const kfs = ${passosJson};
+        kfs.forEach((k) => {
+          tl.to(camEl, {
+            scale: k.scale,
+            x: k.x,
+            y: k.y,
+            transformOrigin: k.ox + ' ' + k.oy,
+            duration: k.dur,
+            ease: k.ease,
+          }, k.at);
+        });
+      }`;
+    } else {
+      const z0 = Number.isFinite(Number(camCfg.zoomDe)) ? Number(camCfg.zoomDe) : 1;
+      const z1 = Number.isFinite(Number(camCfg.zoomPara)) ? Number(camCfg.zoomPara) : 1.04;
+      const px0 = Number.isFinite(Number(camCfg.panXDe)) ? Number(camCfg.panXDe) : 0;
+      const px1 = Number.isFinite(Number(camCfg.panX)) ? Number(camCfg.panX) : 0;
+      const py0 = Number.isFinite(Number(camCfg.panYDe)) ? Number(camCfg.panYDe) : 0;
+      const py1 = Number.isFinite(Number(camCfg.panY)) ? Number(camCfg.panY) : 0;
+      const resp = Number.isFinite(Number(camCfg.respiracao)) ? Number(camCfg.respiracao) : 0;
+      const ease = camCfg.ease || "sine.inOut";
+      camScript = `
       const camEl = S.querySelector('.lv-cam');
       if (camEl) {
         const st = { t: 0 };
@@ -112,6 +146,7 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
           },
         }, 0);
       }`;
+    }
   }
 
   const embrulharConteudo = (inner) =>

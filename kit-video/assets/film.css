@@ -580,3 +580,62 @@ body { color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: g
     radial-gradient(ellipse 68% 54% at 18% 16%, rgba(var(--cyan-rgb), 0.13) 0%, transparent 64%),
     radial-gradient(ellipse 62% 52% at 86% 84%, rgba(var(--panel-2-rgb), 0.34) 0%, transparent 68%);
 }
+
+/* ============================================================
+   POLARIDADE CLARA — `claro-tech` (parametrizável pelo canal)
+   Alterna Escuro <-> Claro nas viradas de argumento sem perder
+   a identidade visual. Ajuste os tokens se trocar a paleta raiz.
+   ============================================================ */
+[data-tema="claro-tech"] {
+  --bg: #f2f8ff;
+  --bg-2: #e3eefb;
+  --panel: #ffffff;
+  --panel-2: #e8f2fe;
+  --bg-rgb: 242, 248, 255;
+  --bg-2-rgb: 227, 238, 251;
+  --panel-rgb: 255, 255, 255;
+  --panel-2-rgb: 232, 242, 254;
+  --ink: #0b1e4d;
+  --ink-soft: #264178;
+  --ink-dim: #546e9e;
+  --on-accent: #ffffff;
+  --cyan: #008bb8;
+  --cyan-rgb: 0, 139, 184;
+  --blue: #1565d8;
+  --blue-rgb: 21, 101, 216;
+  --lime: #3d9a1c;
+  --lime-rgb: 61, 154, 28;
+  --amber: #d97706;
+  --amber-rgb: 217, 119, 6;
+  --red: #dc2626;
+  --red-rgb: 220, 38, 38;
+  --line: rgba(11, 30, 77, 0.14);
+  --line-2: rgba(21, 101, 216, 0.32);
+  --line-rgb: 21, 101, 216;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+[data-tema="claro-tech"] .lv-ambiente {
+  background:
+    radial-gradient(ellipse 64% 52% at 15% 18%, rgba(var(--cyan-rgb), 0.12) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 48% at 88% 82%, rgba(var(--blue-rgb), 0.10) 0%, transparent 64%),
+    linear-gradient(rgba(var(--line-rgb), 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--line-rgb), 0.065) 1px, transparent 1px);
+  background-size: auto, auto, 64px 64px, 64px 64px;
+}
+
+.kit-tachar-wrap {
+  position: relative;
+}
+.kit-tachar-linha {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: 52%;
+  height: 6px;
+  border-radius: 999px;
+  transform-origin: left center;
+  pointer-events: none;
+  z-index: 4;
+}
