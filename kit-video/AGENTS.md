@@ -387,3 +387,16 @@ node ferramentas\auditar.mjs --sfx   # preenche WAVs ausentes sem sobrescrever o
 - **`--roteiro`:** checa vícios de IA, abertura genérica, ritmo de fala e duração estimada antes do TTS.
 - **Montagem:** unifica `vazios`, `marcas-fora`, `auditar-pecas`, `mapa-visual`, `poses-do-filme` + detecção de cenas gêmeas, parede de texto e monotonia de ritmo.
 - **`--prancha`:** gera folhas de contato 3×3 (16:9) ou 4×3 (9:16) com timestamp e ID da cena estampados em cada quadro.
+
+---
+
+## Mídia Web (`ferramentas/midia-web.mjs`)
+
+Baixe fotos/vídeos livres do Wikimedia Commons, arquivos de URLs públicas ou prints limpos de páginas (salva em `assets/imagens/web/` e registra créditos em `sources.json`):
+
+```powershell
+node ferramentas\midia-web.mjs search "consulta" --type image --limit 8
+node ferramentas\midia-web.mjs wikimedia "consulta" --index 1 --to-png --max-width 1920
+node ferramentas\midia-web.mjs download <url> --to-png --max-width 1920 --trim-start 0 --trim-duration 6
+node ferramentas\midia-web.mjs capture <url> --viewport desktop --scale 2
+```

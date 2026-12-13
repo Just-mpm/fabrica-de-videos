@@ -88,3 +88,13 @@ node ferramentas\auditar.mjs montagem\<slug>.mjs
 node motor\hf.mjs check
 ```
 *(Render final: `node motor\hf.mjs render --quality delivery -o renders\<slug>.mp4`)*
+
+## 6. Mídia Web (Wikimedia · Download · Captura — `ferramentas/midia-web.mjs`)
+
+```powershell
+node ferramentas\midia-web.mjs search "consulta" --type image --limit 8
+node ferramentas\midia-web.mjs wikimedia "consulta" --index 1 --to-png --max-width 1920
+node ferramentas\midia-web.mjs download https://exemplo.com/foto.jpg --to-png --max-width 1920
+node ferramentas\midia-web.mjs capture https://exemplo.com/artigo --viewport desktop --scale 2
+```
+*(Salva em `assets/imagens/web/` com créditos em `sources.json`; vídeos com `--trim-start`/`--trim-duration` saem seek-safe para HyperFrames.)*
