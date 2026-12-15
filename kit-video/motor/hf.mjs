@@ -154,7 +154,7 @@ export function resolverTimeoutMs(subcmd, timeoutSeg = null, env = process.env) 
   const envMs = Number(env.HF_TIMEOUT_MS);
   if (Number.isFinite(envMs) && envMs > 0) return envMs;
   if (subcmd === "preview") return undefined;
-  if (subcmd === "render") return 900_000; // 15 min
+  if (subcmd === "render") return 2_400_000; // 40 min
   return 180_000; // 3 min para lint / check / snapshot
 }
 
