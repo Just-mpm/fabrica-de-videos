@@ -17,6 +17,16 @@ Padrão:
     O nome do áudio é associado ao json por prefixo (01-gancho.wav ↔ 01-gancho.transcript.json).
     Saída: montagem/fala.json
 
+Formatos de transcrição aceitos:
+    - whisper.cpp: {"transcription": [{"tokens": [{"text": " Olá", "offsets": {"from": 0, "to": 300}}]}]}
+      (offsets em milissegundos; os tokens são agrupados em palavras);
+    - OpenAI / whisper com palavras: {"words": [{"word": "...", "start": 0.0, "end": 0.3}]}
+      ou {"segments": [{"words": [...]}]};
+    - lista plana: [{"text": "...", "start": 0.0, "end": 0.3}].
+
+Sai com código 1 (e mensagem clara) quando a pasta não existe, está vazia,
+o JSON é inválido ou não tem nenhuma palavra.
+
 Antes de somar os offsets, cada transcrição passa pela mesma limpeza do
 limpar-transcricao.py: o Whisper às vezes repete o fim do áudio com os tempos
 voltando para trás, e sem isso a âncora por palavra aponta para o lugar errado.
@@ -105,6 +115,100 @@ def duracao(caminho):
     raise RuntimeError(f"não foi possível medir duração de '{caminho}' (ffprobe indisponível ou arquivo inválido)")
 
 
+def _eh_marcador(texto):
+    t = texto.strip()
+    return not t or t.startswith("[") or t.startswith("(_")
+
+
+def _numero(valor):
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _normalizar_palavras(itens):
+    saida = []
+    for p in itens:
+        if not isinstance(p, dict):
+            continue
+        texto = str(
+            p.get("word") or p.get("text") or p.get("palavra") or p.get("texto") or ""
+        ).strip()
+        if _eh_marcador(texto):
+            continue
+        inicio = _numero(p.get("start", p.get("inicio")))
+        if inicio is None:
+            continue
+        fim = _numero(p.get("end", p.get("fim")))
+        if fim is None or fim < inicio:
+            fim = inicio
+        saida.append({"text": texto, "start": inicio, "end": fim})
+    return saida
+
+
+def _de_whisper_cpp(dados):
+    palavras = []
+    atual = None
+    for segmento in dados.get("transcription") or []:
+        if not isinstance(segmento, dict):
+            continue
+        for token in segmento.get("tokens") or []:
+            if not isinstance(token, dict):
+                continue
+            bruto = str(token.get("text") or "")
+            if _eh_marcador(bruto):
+                continue
+            offsets = token.get("offsets") or {}
+            inicio_ms = _numero(offsets.get("from"))
+            if inicio_ms is None:
+                continue
+            fim_ms = _numero(offsets.get("to"))
+            if fim_ms is None:
+                fim_ms = inicio_ms
+            inicio = inicio_ms / 1000.0
+            fim = fim_ms / 1000.0
+            texto = bruto.strip()
+            if not texto:
+                continue
+            novo = atual is None or bruto[:1].isspace()
+            if novo:
+                if atual is not None:
+                    palavras.append(atual)
+                atual = {"text": texto, "start": inicio, "end": fim}
+            else:
+                atual["text"] += texto
+                atual["end"] = fim
+    if atual is not None:
+        palavras.append(atual)
+    return palavras
+
+
+def extrair_palavras(dados, arquivo):
+    if isinstance(dados, list):
+        return _normalizar_palavras(dados)
+    if not isinstance(dados, dict):
+        raise ValueError(
+            f"{arquivo}: JSON precisa ser um objeto ou uma lista de palavras"
+        )
+    if isinstance(dados.get("transcription"), list):
+        return _de_whisper_cpp(dados)
+    for chave in ("words", "palavras"):
+        if isinstance(dados.get(chave), list):
+            return _normalizar_palavras(dados[chave])
+    if isinstance(dados.get("segments"), list):
+        coletadas = []
+        for segmento in dados["segments"]:
+            if isinstance(segmento, dict) and isinstance(segmento.get("words"), list):
+                coletadas.extend(segmento["words"])
+        if coletadas:
+            return _normalizar_palavras(coletadas)
+    raise ValueError(
+        f"{arquivo}: formato de transcrição não reconhecido — use a saída JSON do "
+        "whisper.cpp, o formato {words:[...]} ou uma lista [{text, start, end}]"
+    )
+
+
 def localizar_audio(pasta_audio, prefixo):
     if not os.path.isdir(pasta_audio):
         return None
@@ -171,13 +275,14 @@ def main(argv=None):
         caminho_json = os.path.join(trans_dir, nome)
         try:
             with open(caminho_json, encoding="utf-8-sig") as f:
-                palavras = json.load(f)
-        except Exception as exc:
+                dados = json.load(f)
+            palavras = extrair_palavras(dados, nome)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERRO: falha ao ler '{caminho_json}': {exc}", file=sys.stderr)
             sys.exit(1)
 
-        if not isinstance(palavras, list):
-            print(f"ERRO: '{caminho_json}' não contém uma lista de palavras", file=sys.stderr)
+        if not palavras:
+            print(f"ERRO: nenhuma palavra encontrada em {caminho_json}", file=sys.stderr)
             sys.exit(1)
 
         audio_path = localizar_audio(audio_dir, prefixo)
@@ -197,6 +302,12 @@ def main(argv=None):
             avisos_audio += 1
             dur = max((p.get("end", 0) for p in palavras), default=0)
         palavras = sanear(palavras, prefixo, dur if audio_path else 0)
+        if not palavras:
+            print(
+                f"ERRO: nenhuma palavra válida em {caminho_json} após saneamento",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
         print(f"--- {prefixo} (off {offset:.2f}s, dur {dur:.2f}s, gap {gap:.2f}s) ---")
         linha = []

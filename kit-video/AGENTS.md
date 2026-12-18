@@ -53,7 +53,7 @@ biblioteca/
   pecas/*.mjs         ← 80 peças: 25 core em GUIA-IA.md + 55 especializadas (inclui `fim`)
   transicoes/*.mjs    ← 13 transições (5 clássicas + 8 cinema: chicote, explosao-forma, fita-corte, zoom-corte, flash-luz, rasgo, persiana, flash-tema)
   overlays/*.mjs      ← 9 overlays (barra-progresso, canto, marca, carimbo, rabisco, faisca, legenda, cinema-look, trilha-capitulos)
-  presets-cinema.mjs  ← presets de 1 linha para os 8 mundos cinematográficos (`presetCinema`)
+  presets-cinema.mjs  ← presets de 1 linha para os 8 temas alternativos (`presetCinema`; `padrao` é a identidade base)
   trilha.mjs          ← mixagem determinística de trilha sonora (LUFS, ducking, loop crossfade, fades)
   som.mjs             ← nível de cada efeito medido do arquivo (não chutado)
   personagem.mjs      ← fichário das poses do personagem
@@ -114,7 +114,7 @@ O wrapper `motor/hf.mjs` usa o `hyperframes` local do workspace quando disponív
 ## Para começar um vídeo novo
 
 **O kit não é copiado.** Ele é o estúdio; um vídeo é uma montagem dentro dele.
-Se você copiar o kit para cada pasta de vídeo, passa a ter as 53 peças duplicadas — e a próxima correção só vale em uma cópia.
+Se você copiar o kit para cada pasta de vídeo, passa a ter as 80 peças duplicadas — e a próxima correção só vale em uma cópia.
 
 O que muda por vídeo é **um arquivo**: `montagem/<slug>.mjs`.
 O que fica fixo: `biblioteca/`, `assets/film.css`, `motor/`, fontes, personagem, ícones.
@@ -138,7 +138,7 @@ O que fica fixo: `biblioteca/`, `assets/film.css`, `motor/`, fontes, personagem,
 1. **Copie um molde**: `montagem/demo-livre.mjs` (9 cenas, 55 s, com SFX e sem narração). Para vídeo narrado, acrescente `fala` e `audio` de voz.
    O texto das demos fala do assunto do canal de origem (tecnologia/IA): copie a estrutura e troque as falas pelas suas.
 2. **Coloque os WAVs** da narração em `assets/audio/`, com prefixo numérico (`01-gancho.wav`, `02-...`).
-3. **Coloque as transcrições** em `work/transcricoes/<slug>/` com o mesmo prefixo (`01-gancho.transcript.json`), no formato lista `[{ "text": "...", "start": 0.3, "end": 0.5 }, ...]`. **Uma subpasta por vídeo**.
+3. **Coloque as transcrições** em `work/transcricoes/<slug>/` com o mesmo prefixo (`01-gancho.transcript.json`), no formato lista `[{ "text": "...", "start": 0.3, "end": 0.5 }, ...]`. Também aceita `{ "words": [...] }` (OpenAI/whisper) e o JSON do whisper.cpp (`transcription[].tokens[]` com `offsets` em ms); pasta vazia ou formato desconhecido termina com erro (exit 1). **Uma subpasta por vídeo**.
 4. **Gere a tabela de leitura e o JSON de fala**:
    ```powershell
    py -3 ferramentas\palavras.py work\transcricoes\<slug> assets\audio montagem\fala-<slug>.json
@@ -211,7 +211,7 @@ Você pode **misturar** `livre`, `canvas` e `custom` no mesmo vídeo (com as mes
 
 ### 2. Bloco `canvas` (2.5D Motion Graphics / Infinite Canvas v3)
 
-Usa as mesmas 53 peças distribuídas em **estações** num espaço 3D contínuo com paralaxe (`z` por estação **e** por peça interna), **6 layouts automáticos** (`grade`, `trilha`, `espiral`, `hub`, `arvore`, `corredor-z`), **`zonas`** de agrupamento, conectores SVG com **cometas e `rotulo`**, **estação `custom` embutida**, **climas dinâmicos de `acento`**, **`atmosfera` 3D determinística**, **`tempoRelativo` (`@chegada`/`@pouso`)**, **Auto-SFX (`sfxAuto`)**, **holofote / molduras estilizadas** (`hud`, `vidro`, `blueprint`, `cartao`, `flutuante`), **minimapa HUD** ao vivo, Depth of Field inteligente e **macros de câmera** (`mergulho`, `sobrevoo`, `revelacao`, `orbita`, `salto`, `trilha`).
+Usa as mesmas 80 peças distribuídas em **estações** num espaço 3D contínuo com paralaxe (`z` por estação **e** por peça interna), **6 layouts automáticos** (`grade`, `trilha`, `espiral`, `hub`, `arvore`, `corredor-z`), **`zonas`** de agrupamento, conectores SVG com **cometas e `rotulo`**, **estação `custom` embutida**, **climas dinâmicos de `acento`**, **`atmosfera` 3D determinística**, **`tempoRelativo` (`@chegada`/`@pouso`)**, **Auto-SFX (`sfxAuto`)**, **holofote / molduras estilizadas** (`hud`, `vidro`, `blueprint`, `cartao`, `flutuante`), **minimapa HUD** ao vivo, Depth of Field inteligente e **macros de câmera** (`mergulho`, `sobrevoo`, `revelacao`, `orbita`, `salto`, `trilha`).
 
 ```js
 { bloco: "canvas", dur: 21.5, valores: {
@@ -262,28 +262,29 @@ Para cenas artesanais que fogem do catálogo de peças (SVG procedural, Canvas 2
 } }
 ```
 
-### 4. Motor Cinematográfico v5 (8 Mundos, Layouts Automáticos Zero `x/y` & 19 Peças Cinema)
+### 4. Motor Cinematográfico v5 (9 Mundos, Layouts Automáticos Zero `x/y` & 21 Peças Cinema)
 
 Use `presetCinema(mundo, formato)` de `biblioteca/presets-cinema.mjs` para configurar tema, `look` e `sfxAuto: true` em 1 linha:
 
-- **8 Mundos Visuais (`tema` no filme ou na cena — funciona em `livre` e `canvas`):**
-  `"padrao"`, `"noir-luz"`, `"editorial"`, `"kinetic"`, `"financas"`, `"ciencia"`, `"quadro-branco"`, `"retro"`.
-- **4 Layouts Automáticos em `livre` (Zero `x`/`y` — à prova de erro em 16:9 e 9:16):**
+- **9 Mundos Visuais (`tema` no filme ou na cena — funciona em `livre` e `canvas`):**
+  `"padrao"`, `"claro-tech"`, `"noir-luz"`, `"editorial"`, `"kinetic"`, `"financas"`, `"ciencia"`, `"quadro-branco"`, `"retro"`.
+- **5 Layouts Automáticos em `livre` (Zero `x`/`y` — à prova de erro em 16:9 e 9:16):**
   - `layout: "palco"` (1 protagonista centralizado)
   - `layout: "split"` (Esquerda/Direita em 16:9 · Topo/Base em 9:16)
   - `layout: "mural"` (grade 2×2 em 16:9 · cascata em 9:16)
   - `layout: "trio"` (3 colunas em 16:9 · 3 faixas em 9:16)
+  - `layout: "pilha"` (coluna vertical com gap; o jeito do 9:16)
   - Peças sem `at` recebem escalonamento automático (`0.2, 0.55, 0.9...`).
 - **Ergonomia sem calculadora:**
   - `x: "centro"` (ou `centralizar: true`) centraliza peças sem conflitar com `transform` do GSAP.
   - `transicao: "chicote"` (ou objeto `{ nome, dur, valores }`) direto na cena alinha automaticamente o corte.
   - `sfxAuto: true` no filme gera sound design automático para transições e peças táteis.
-- **21 Peças Cinematográficas (convivem com as 53 clássicas = 74 peças):**
+- **21 Peças Cinematográficas (incluídas nas 80 peças):**
   - *Luz & Morphing:* `feixe-luz`, `aurora-liquida`, `forma-viva`.
   - *Documentário Editorial:* `camada-profunda`, `papel-rasgado`, `recorte-jornal`, `polaroid`, `odometro`, `spotlight-foto`.
   - *Narrativa, Dados, Finanças & Tech:* `capitulo`, `citacao-cinema`, `comparador-cinema`, `numero-impacto`, `lista-cinema`, `linha-historia`, `mapa-rota`, `tela-device`, `notificacao-cinema`, `medidor-cinema`, `grafico-linha`, `card-perfil`.
 - **Começar um vídeo novo em 1 comando:** `node ferramentas/novo-video.mjs <slug> --formato 16:9 --mundo documentario` (cria `../videos/<slug>/` e `montagem/<slug>.mjs` pronto no padrão zero `x/y`).
-- **12 Transições:** `scan`, `tinta`, `circulo`, `faixa`, `cortina`, `chicote`, `explosao-forma`, `fita-corte`, `zoom-corte`, `flash-luz`, `rasgo`, `persiana`.
+- **13 Transições:** `scan`, `tinta`, `circulo`, `faixa`, `cortina`, `chicote`, `explosao-forma`, `fita-corte`, `zoom-corte`, `flash-luz`, `rasgo`, `persiana`, `flash-tema`.
 - **Receita Rápida (Zero `x/y`):**
   ```js
   import { presetCinema } from "../biblioteca/presets-cinema.mjs";
@@ -305,7 +306,7 @@ Regras gerais de montagem:
 - Em `livre`, `pecas` é obrigatório e não pode ser vazio; em `canvas`, `estacoes` é obrigatório e cada estação precisa de `id` único; em `custom`, informe `src` ou `html`.
 - Cada peça precisa de `tipo`; o build falha com a lista de tipos válidos.
 - Peça de texto solta precisa de `x`/`y`; dentro de `grupo`, `linha` ou `cartao`, flui.
-- Título que ocupa duas linhas se escreve com `linhas: ["ninguém", "precisou"]` (um item por linha); `\n` dentro de `texto` é erro e o build falha.
+- Título que ocupa duas linhas se escreve com `linhas: ["ninguém", "precisou"]` (um item por linha); Também aceita `\n` em `texto`, convertido automaticamente para `linhas`.
 - `at: null` desliga a animação da peça (útil para conteúdo que anima junto com o cartão).
 - `moldura: true` desenha os cantos de HUD no quadro da cena (ou moldura de painel na estação de `canvas`).
 - Não existe limite de cenas; o limite é editorial.

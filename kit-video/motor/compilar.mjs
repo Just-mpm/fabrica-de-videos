@@ -49,7 +49,7 @@ import * as ovCinemaLook from "../biblioteca/overlays/cinema-look.mjs";
 import * as ovTrilhaCapitulos from "../biblioteca/overlays/trilha-capitulos.mjs";
 
 import { PECAS, cssDePecas, scriptsDePecas } from "../biblioteca/pecas/index.mjs";
-import { MIN_JANELA } from "../biblioteca/pecas/fim.mjs";
+import { fimMinimoDaMontagem, cenaTemPecaFim } from "../biblioteca/pecas/fim.mjs";
 import { caixasDaCena } from "../biblioteca/medidas.mjs";
 import { prepararTrilhaMixada, medirDuracaoFaixa } from "../biblioteca/trilha.mjs";
 import { efeito } from "../biblioteca/som.mjs";
@@ -70,6 +70,9 @@ export { sugerirMaisProximo, sugerirMaisProximos, TEMAS_VALIDOS, ANIMS_VALIDOS, 
 
 const TEMAS_SET = new Set(TEMAS_VALIDOS);
 const ANIMS_SET = new Set(ANIMS_VALIDOS);
+const FORMATOS_VALIDOS = ["16:9", "9:16"];
+const LAYOUTS_VALIDOS = ["palco", "split", "mural", "trio", "pilha"];
+const CAMERAS_VALIDAS = ["aproximar", "afastar", "pan-dir", "pan-esq", "flutuar"];
 const EXTENSOES_VIDEO = /\.(mp4|webm|mov|mkv)$/i;
 const DEFAULT_DUR_VIDEO = {
   "clipe-citacao": 8,
@@ -341,13 +344,6 @@ export function resolverAncorasRecursivo(obj, palavras, ctx, registros = [], err
   return obj;
 }
 
-function cenaTemPecaFim(cena) {
-  if (!cena || cena.bloco !== "livre") return false;
-  const buscar = (lista) =>
-    (lista || []).some((p) => p && (p.tipo === "fim" || (Array.isArray(p.pecas) && buscar(p.pecas))));
-  return buscar(cena.valores?.pecas);
-}
-
 function injetarJanelaFim(cena, janelaDur) {
   const percorrer = (lista) => {
     for (const p of lista || []) {
@@ -375,18 +371,18 @@ export function verificarSobreposicaoCaixas(caixas = [], cenaId, avisos = [], { 
     const a = validas[i];
     // Checagem de safe zone / fora da tela
     if (formato === "9:16") {
-      const invadeTopo = a.y < 292;
-      const invadeBase = a.y + a.h > 1500;
-      const invadeDireita = a.x + a.w > 960;
-      const invadeEsquerda = a.x < 30;
+      const invadeTopo = a.y < 288;
+      const invadeBase = a.y + a.h > 1248;
+      const invadeDireita = a.x + a.w > 888;
+      const invadeEsquerda = a.x < 48;
       if (invadeTopo || invadeBase || invadeDireita || invadeEsquerda) {
         avisos.push(
           criarDiagnostico({
             codigo: "SAFE_ZONE_INVADIDA",
             cena: cenaId,
             campo: a.rotulo || a.tipo || "peça",
-            mensagem: `"${a.rotulo || a.tipo || "peça"}" (${Math.round(a.x)},${Math.round(a.y)} ${Math.round(a.w)}×${Math.round(a.h)}) invade a safe zone de Shorts 9:16 (x:30..960, y:292..1500)`,
-            fix: `use layout automático (\`layout: "palco"|"split"\`) ou ajuste x/y/w para ficar dentro da área segura`,
+            mensagem: `"${a.rotulo || a.tipo || "peça"}" (${Math.round(a.x)},${Math.round(a.y)} ${Math.round(a.w)}×${Math.round(a.h)}) invade a safe zone de Shorts 9:16 (x:48..888, y:288..1248)`,
+            fix: `use layout automático (\`layout: "palco"|"split"|"mural"|"trio"|"pilha"\`) ou ajuste x/y/w para ficar dentro da área segura`,
           }),
         );
       }
@@ -620,6 +616,25 @@ export async function compilarFilme(
   // 1. Carregar palavras de fala (se houver)
   const palavras = carregarPalavrasFala(film, kitDir, erros);
 
+  if (
+    film.formato != null &&
+    film.formato !== "" &&
+    !FORMATOS_VALIDOS.includes(film.formato)
+  ) {
+    const sug = sugerirMaisProximo(film.formato, FORMATOS_VALIDOS);
+    erros.push(
+      criarDiagnostico({
+        codigo: "FORMATO_INVALIDO",
+        cena: "filme",
+        campo: "film.formato",
+        mensagem: `formato "${film.formato}" não existe (use "16:9" ou "9:16")`,
+        fix: sug
+          ? `você quis dizer \`formato: "${sug}"\`?`
+          : `use \`formato: "9:16"\` para Short ou "16:9" para vídeo longo (omita para 16:9)`,
+      }),
+    );
+  }
+
   // 1b. Validar `film.tema` (se informado)
   if (typeof film.tema === "string" && film.tema.trim() && !TEMAS_SET.has(film.tema)) {
     const sug = sugerirMaisProximo(film.tema, TEMAS_VALIDOS);
@@ -641,7 +656,7 @@ export async function compilarFilme(
     throw new Error("compilarFilme: `cenas` precisa ser uma lista não vazia");
   }
 
-  const fimMinimo = film.fim === 0 ? 0 : Math.max(MIN_JANELA, Number(film.fim) || MIN_JANELA);
+  const fimMinimo = fimMinimoDaMontagem(film);
   const cenasPrep = [];
   let cursorT = 0;
 
@@ -663,12 +678,12 @@ export async function compilarFilme(
     }
 
     const ehUltima = i === film.cenas.length - 1;
-    if (ehUltima && fimMinimo > 0 && cenaTemPecaFim(c)) {
-      if (dur < fimMinimo) {
+    if (ehUltima && cenaTemPecaFim(c)) {
+      if (fimMinimo > 0 && dur < fimMinimo) {
         avisos.push({
           codigo: "FIM_ESTICADO",
           onde: id,
-          mensagem: `última cena com peça \`fim\` esticada de ${dur}s para ${fimMinimo}s (MIN_JANELA)`,
+          mensagem: `última cena com peça \`fim\` esticada de ${dur}s para ${fimMinimo}s (piso do cartão final; ajuste \`fim\` na montagem para escolher outro piso)`,
         });
         dur = fimMinimo;
       }
@@ -721,6 +736,48 @@ export async function compilarFilme(
             fix: sug
               ? `você quis dizer \`tema: "${sug}"\`? Temas válidos: ${TEMAS_VALIDOS.join(", ")}`
               : `use um dos temas válidos: ${TEMAS_VALIDOS.join(", ")}`,
+          }),
+        );
+      }
+
+      const layoutCena = cena.valores?.layout;
+      if (
+        cena.bloco === "livre" &&
+        typeof layoutCena === "string" &&
+        layoutCena.trim() &&
+        !LAYOUTS_VALIDOS.includes(layoutCena)
+      ) {
+        const sug = sugerirMaisProximo(layoutCena, LAYOUTS_VALIDOS);
+        erros.push(
+          criarDiagnostico({
+            codigo: "LAYOUT_INVALIDO",
+            cena: cena.id,
+            campo: "layout",
+            mensagem: `layout "${layoutCena}" não existe`,
+            fix: sug
+              ? `você quis dizer \`layout: "${sug}"\`? Layouts válidos: ${LAYOUTS_VALIDOS.join(", ")}`
+              : `use um layout válido: ${LAYOUTS_VALIDOS.join(", ")}`,
+          }),
+        );
+      }
+
+      const cameraCena = cena.valores?.camera;
+      if (
+        cena.bloco === "livre" &&
+        typeof cameraCena === "string" &&
+        cameraCena.trim() &&
+        !CAMERAS_VALIDAS.includes(cameraCena)
+      ) {
+        const sug = sugerirMaisProximo(cameraCena, CAMERAS_VALIDAS);
+        erros.push(
+          criarDiagnostico({
+            codigo: "CAMERA_INVALIDA",
+            cena: cena.id,
+            campo: "camera",
+            mensagem: `câmera "${cameraCena}" não existe`,
+            fix: sug
+              ? `você quis dizer \`camera: "${sug}"\`? Use um preset (${CAMERAS_VALIDAS.join(", ")}), um objeto \`{ zoomDe, zoomPara, panX, panY, respiracao }\`, ou \`camera: false\` para desligar`
+              : `use um preset (${CAMERAS_VALIDAS.join(", ")}), um objeto \`{ zoomDe, zoomPara, panX, panY, respiracao }\`, ou \`camera: false\` para desligar`,
           }),
         );
       }
@@ -1158,7 +1215,19 @@ export async function compilarFilme(
 
     for (let i = 0; i < (film.audio || []).length; i += 1) {
       const a = film.audio[i];
-      if (!a?.src) continue;
+      if (!a?.src) {
+        const id = a?.id || `audio-${i + 1}`;
+        erros.push(
+          criarDiagnostico({
+            codigo: "AUDIO_SEM_SRC",
+            cena: id,
+            campo: `audio[${i}].src`,
+            mensagem: `áudio "${id}" sem \`src\` — o arquivo de voz/trilha não foi informado`,
+            fix: `informe \`src: "assets/audio/arquivo.wav"\` ou remova o item de \`film.audio\``,
+          }),
+        );
+        continue;
+      }
       const id = a.id || `audio-${i + 1}`;
       const start = Math.max(0, Number(a.start ?? a.em ?? 0));
       const abs = path.resolve(kitDir, a.src);
@@ -1180,6 +1249,17 @@ export async function compilarFilme(
       }
 
       const durReal = fs.existsSync(abs) ? medirDuracaoFaixa(abs) : null;
+      if (!ehUrlExterna(a.src) && fs.existsSync(abs) && durReal === null) {
+        avisos.push(
+          criarDiagnostico({
+            codigo: "AUDIO_DURACAO_INDEFINIDA",
+            cena: id,
+            campo: "audio.src",
+            mensagem: `não foi possível medir a duração de "${a.src}" (ffprobe falhou ou arquivo inválido); duração estimada pelo restante do vídeo`,
+            fix: `verifique o arquivo com \`ffprobe "${a.src}"\` ou informe \`dur\` no item de áudio`,
+          }),
+        );
+      }
       const durPedido = Number(a.dur);
       const durSemCorte =
         Number.isFinite(durPedido) && durPedido > 0
@@ -1287,44 +1367,75 @@ export async function compilarFilme(
     // 8. Efeitos sonoros (`film.sfx` + `canvas.sfxExtras` + sfxAuto inteligente com dedup 0.35s)
     const sfxAutoGerados = [];
     if (modoCinema && film.sfxAuto !== false) {
-      try { garantirSfxPadrao(kitDir); } catch {}
-      const ef = (src, t, alvo = -16) => efeito(src, t, { alvo, medir: path.resolve(kitDir, src) });
-      for (const tr of transicoesPrep) {
-        if (tr.nome === "chicote") {
-          sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), -16));
-        } else if (tr.nome === "explosao-forma") {
-          sfxAutoGerados.push(ef("assets/sfx/pop.wav", +(tr.em + tr.dur * 0.42).toFixed(3), -15));
-        } else if (tr.nome === "fita-corte" || tr.nome === "rasgo") {
-          sfxAutoGerados.push(ef("assets/sfx/papel.wav", +(tr.em + 0.08).toFixed(3), -16));
-        } else if (tr.nome === "zoom-corte" || tr.nome === "persiana") {
-          sfxAutoGerados.push(ef("assets/sfx/thud.wav", +(tr.em + tr.dur * 0.42).toFixed(3), -15));
-        } else if (tr.nome === "flash-luz") {
-          sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.08).toFixed(3), -17));
-        } else {
-          sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), -18));
-        }
+      let sfxAutoOk = true;
+      try {
+        garantirSfxPadrao(kitDir);
+      } catch (err) {
+        sfxAutoOk = false;
+        avisos.push(
+          criarDiagnostico({
+            codigo: "SFX_AUTO_FALHOU",
+            cena: "sfx",
+            campo: "film.sfxAuto",
+            mensagem: `não foi possível preparar os SFX padrão em assets/sfx/ (${err?.message || err}); os efeitos automáticos foram ignorados`,
+            fix: `rode \`node ferramentas/auditar.mjs --sfx\` manualmente ou desligue com \`sfxAuto: false\``,
+          }),
+        );
       }
-      for (const cena of cenasPrep) {
-        if (cena.bloco !== "livre" || !Array.isArray(cena.valores?.pecas)) continue;
-        for (const p of cena.valores.pecas) {
-          if (!p?.tipo) continue;
-          const tPeca = cena.start + (Number.isFinite(Number(p.at)) ? Number(p.at) : 0.25);
-          if (p.tipo === "odometro") {
-            sfxAutoGerados.push(ef("assets/sfx/contagem.wav", +tPeca.toFixed(3), -16));
-          } else if (p.tipo === "papel-rasgado") {
-            sfxAutoGerados.push(ef("assets/sfx/papel.wav", +tPeca.toFixed(3), -16));
-          } else if (p.tipo === "recorte-jornal") {
-            sfxAutoGerados.push(ef("assets/sfx/papel.wav", +tPeca.toFixed(3), -16));
-            const tMarca = cena.start + (Number.isFinite(Number(p.marcaAt)) ? Number(p.marcaAt) : 0.9);
-            sfxAutoGerados.push(ef("assets/sfx/caneta.wav", +tMarca.toFixed(3), -16));
-          } else if (p.tipo === "polaroid") {
-            sfxAutoGerados.push(ef("assets/sfx/clique.wav", +tPeca.toFixed(3), -17));
-          } else if (p.tipo === "notificacao-cinema") {
-            sfxAutoGerados.push(ef("assets/sfx/mensagem.wav", +tPeca.toFixed(3), -16));
-          } else if (p.tipo === "numero-impacto" || p.anim === "slam") {
-            sfxAutoGerados.push(ef("assets/sfx/thud.wav", +tPeca.toFixed(3), -17));
-          } else if (p.tipo === "marcador") {
-            sfxAutoGerados.push(ef("assets/sfx/marca-texto.wav", +tPeca.toFixed(3), -17));
+      if (sfxAutoOk) {
+        const ef = (src, t, alvo = -16) => {
+          try {
+            return { ...efeito(src, t, { alvo, medir: path.resolve(kitDir, src) }), _auto: true };
+          } catch (err) {
+            avisos.push(
+              criarDiagnostico({
+                codigo: "SFX_AUTO_SEM_PICO",
+                cena: "sfx",
+                campo: "film.sfxAuto",
+                mensagem: `não foi possível medir o volume de "${src}" (${err?.message || err}); efeito automático em ${t.toFixed(2)}s ignorado`,
+                fix: `verifique o ffmpeg e os arquivos em assets/sfx/, ou desligue os efeitos automáticos com \`sfxAuto: false\``,
+              }),
+            );
+            return null;
+          }
+        };
+        for (const tr of transicoesPrep) {
+          if (tr.nome === "chicote") {
+            sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), -16));
+          } else if (tr.nome === "explosao-forma") {
+            sfxAutoGerados.push(ef("assets/sfx/pop.wav", +(tr.em + tr.dur * 0.42).toFixed(3), -15));
+          } else if (tr.nome === "fita-corte" || tr.nome === "rasgo") {
+            sfxAutoGerados.push(ef("assets/sfx/papel.wav", +(tr.em + 0.08).toFixed(3), -16));
+          } else if (tr.nome === "zoom-corte" || tr.nome === "persiana") {
+            sfxAutoGerados.push(ef("assets/sfx/thud.wav", +(tr.em + tr.dur * 0.42).toFixed(3), -15));
+          } else if (tr.nome === "flash-luz") {
+            sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.08).toFixed(3), -17));
+          } else {
+            sfxAutoGerados.push(ef("assets/sfx/leve.wav", +(tr.em + 0.06).toFixed(3), -18));
+          }
+        }
+        for (const cena of cenasPrep) {
+          if (cena.bloco !== "livre" || !Array.isArray(cena.valores?.pecas)) continue;
+          for (const p of cena.valores.pecas) {
+            if (!p?.tipo) continue;
+            const tPeca = cena.start + (Number.isFinite(Number(p.at)) ? Number(p.at) : 0.25);
+            if (p.tipo === "odometro") {
+              sfxAutoGerados.push(ef("assets/sfx/contagem.wav", +tPeca.toFixed(3), -16));
+            } else if (p.tipo === "papel-rasgado") {
+              sfxAutoGerados.push(ef("assets/sfx/papel.wav", +tPeca.toFixed(3), -16));
+            } else if (p.tipo === "recorte-jornal") {
+              sfxAutoGerados.push(ef("assets/sfx/papel.wav", +tPeca.toFixed(3), -16));
+              const tMarca = cena.start + (Number.isFinite(Number(p.marcaAt)) ? Number(p.marcaAt) : 0.9);
+              sfxAutoGerados.push(ef("assets/sfx/caneta.wav", +tMarca.toFixed(3), -16));
+            } else if (p.tipo === "polaroid") {
+              sfxAutoGerados.push(ef("assets/sfx/clique.wav", +tPeca.toFixed(3), -17));
+            } else if (p.tipo === "notificacao-cinema") {
+              sfxAutoGerados.push(ef("assets/sfx/mensagem.wav", +tPeca.toFixed(3), -16));
+            } else if (p.tipo === "numero-impacto" || p.anim === "slam") {
+              sfxAutoGerados.push(ef("assets/sfx/thud.wav", +tPeca.toFixed(3), -17));
+            } else if (p.tipo === "marcador") {
+              sfxAutoGerados.push(ef("assets/sfx/marca-texto.wav", +tPeca.toFixed(3), -17));
+            }
           }
         }
       }
@@ -1351,7 +1462,18 @@ export async function compilarFilme(
 
     for (let i = 0; i < sfxBrutos.length; i += 1) {
       const s = sfxBrutos[i];
-      if (!s?.src) continue;
+      if (!s?.src) {
+        erros.push(
+          criarDiagnostico({
+            codigo: "SFX_SEM_SRC",
+            cena: s?.id || `sfx-${i + 1}`,
+            campo: `sfx[${i}].src`,
+            mensagem: `SFX sem \`src\` — o arquivo de efeito não foi informado`,
+            fix: `informe \`src: "assets/sfx/arquivo.wav"\` ou remova o item de \`film.sfx\``,
+          }),
+        );
+        continue;
+      }
       let start = s.start ?? s.em ?? 0;
       if (typeof start === "string") {
         const hit = resolverAncoraPalavra(start, palavras, { relativoA: 0 });
@@ -1377,7 +1499,20 @@ export async function compilarFilme(
         }
       }
       start = Math.max(0, Number(start) || 0);
-      if (start >= durTotal - 0.04) continue;
+      if (start >= durTotal - 0.04) {
+        if (!s._auto) {
+          avisos.push(
+            criarDiagnostico({
+              codigo: "SFX_FORA_DO_FILME",
+              cena: s.id || s.origem || `sfx:${s.src}`,
+              campo: "sfx.start",
+              mensagem: `SFX "${s.src}" começa em ${start.toFixed(2)}s, depois do fim do filme (${durTotal.toFixed(2)}s) — ignorado`,
+              fix: `ajuste \`start\` para antes de ${Math.max(0, durTotal - 0.5).toFixed(2)}s`,
+            }),
+          );
+        }
+        continue;
+      }
 
       const chaveDedup = `${s.src}@${(Math.round(start * 20) / 20).toFixed(2)}`;
       if (sfxVistos.has(chaveDedup)) continue;
@@ -1400,7 +1535,19 @@ export async function compilarFilme(
         continue;
       }
 
-      const durReal = medirDuracaoFaixa(abs) ?? 0.8;
+      const durMedida = medirDuracaoFaixa(abs);
+      if (durMedida === null) {
+        avisos.push(
+          criarDiagnostico({
+            codigo: "SFX_DURACAO_INDEFINIDA",
+            cena: s.id || `sfx:${s.src}`,
+            campo: "sfx.dur",
+            mensagem: `não foi possível medir a duração de "${s.src}" (ffprobe falhou ou arquivo inválido); usando ${Number.isFinite(Number(s.dur)) && Number(s.dur) > 0 ? "o dur informado" : "0.8s como padrão"}`,
+            fix: `defina \`dur\` no SFX ou verifique o arquivo com \`ffprobe "${s.src}"\``,
+          }),
+        );
+      }
+      const durReal = durMedida ?? 0.8;
       let dur = Number.isFinite(Number(s.dur)) && Number(s.dur) > 0 ? Number(s.dur) : durReal;
       if (durReal && dur > durReal) dur = durReal;
       dur = +Math.max(0.08, Math.min(dur, durTotal - start)).toFixed(3);

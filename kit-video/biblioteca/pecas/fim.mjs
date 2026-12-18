@@ -77,14 +77,28 @@ export function montar(p = {}) {
   const qPlay = num(t.play) ?? qSlot + 0.45;
   const qBotao = num(t.botao) ?? qPlay + 0.9;
   const qJanela = num(janela);
-  const qOnda1 = num(t.onda1) ?? qBotao + 1.4;
   /* `janela` é a duração real da cena (o build informa). As ondas se espalham
      até o corte — uma a cada ~2,2 s — para o botão respirar até o fim em vez de
      pulsar três vezes e congelar. A última fecha 2 s antes do corte: um halo
-     pego no meio do caminho no último frame parece defeito de render. */
-  const qOnda2 = num(t.onda2) ?? +(qOnda1 + 2.2).toFixed(2);
-  const qOnda3 =
-    num(t.onda3) ?? (qJanela != null ? +(qJanela - 2).toFixed(2) : qOnda2 + 2.2);
+     pego no meio do caminho no último frame parece defeito de render.
+     Numa janela curta as três não cabem: o encaixe puxa as ondas para trás do
+     corte, sem empilhar uma sobre a outra. */
+  const [qOnda1, qOnda2, qOnda3] = (() => {
+    let o1 = num(t.onda1) ?? qBotao + 1.4;
+    let o2 = num(t.onda2) ?? +(o1 + 2.2).toFixed(2);
+    let o3 =
+      num(t.onda3) ?? (qJanela != null ? +(qJanela - 2).toFixed(2) : o2 + 2.2);
+    if (qJanela != null) {
+      const lim = Math.max(qBotao + 0.35, qJanela - 0.3);
+      o2 = Math.min(o2, +(lim - 0.25).toFixed(2));
+      o1 = Math.min(o1, +(o2 - 0.4).toFixed(2));
+      if (o1 < qBotao + 0.05) o1 = +(qBotao + 0.05).toFixed(2);
+      o3 = Math.min(o3, lim);
+      if (o3 <= o2) o3 = Math.min(lim, o2 + 0.3);
+      if (o3 <= o2) o3 = +(o2 + 0.01).toFixed(2);
+    }
+    return [o1, o2, o3];
+  })();
   const qPulso1 = num(t.pulso1);
   const qPulso2 = num(t.pulso2);
 
@@ -231,21 +245,47 @@ export function montar(p = {}) {
       box-shadow:0 0 60px rgba(var(--cyan-rgb),.35),inset 0 0 40px rgba(var(--cyan-rgb),.18)}
     .fm-play svg{width:58px;height:58px;fill:var(--cyan);margin-left:6px}
 
-    /* Paridade 9:16 (Shorts) — respeitando zona segura completa (topo 292px, dir 180px, base 420px) */
+    /* Paridade 9:16 (Shorts) — tudo dentro da área que o player não cobre:
+       topo 288, direita 888 e base 1248 viram limite. A coluna útil é uma
+       faixa de 840 px em x 48…888: centralizar no quadro (x 540) empurraria
+       o slot 16:9 para fora da direita, então a coluna é centrada na própria
+       faixa segura (x 468). */
     .fm.fm-vertical{width:1080px;height:1920px}
-    .fm.fm-vertical .fm-luz{left:40px;top:-120px;width:980px;height:980px}
-    .fm.fm-vertical .fm-esq{left:108px;top:292px;width:792px;align-items:center;text-align:center}
-    .fm.fm-vertical .fm-avatar-caixa{width:176px;height:176px}
-    .fm.fm-vertical .fm-nome{margin-top:24px;font-size:66px;align-items:center}
-    .fm.fm-vertical .fm-sub{margin-top:12px;font-size:28px;max-width:760px;text-align:center}
-    .fm.fm-vertical .fm-botao-caixa{margin-top:26px;align-self:center}
-    .fm.fm-vertical .fm-botao{height:84px;font-size:32px}
-    .fm.fm-vertical .fm-dir{left:108px;top:835px;width:792px;display:flex;flex-direction:column;align-items:center}
-    .fm.fm-vertical .fm-promessa{font-size:44px;align-items:center;text-align:center;margin-bottom:22px}
-    .fm.fm-vertical .fm-slot{width:792px;height:508px}
+    .fm.fm-vertical .fm-luz{left:20px;top:-140px;width:1040px;height:1040px}
+    .fm.fm-vertical .fm-esq{left:48px;top:296px;width:840px;align-items:center;text-align:center}
+    .fm.fm-vertical .fm-avatar-caixa{width:132px;height:132px}
+    .fm.fm-vertical .fm-anel,.fm.fm-vertical .fm-anel-giro{inset:-12px}
+    .fm.fm-vertical .fm-nome{margin-top:10px;font-size:48px;align-items:center}
+    .fm.fm-vertical .fm-sub{margin-top:8px;font-size:28px;max-width:780px;text-align:center}
+    .fm.fm-vertical .fm-botao-caixa{margin-top:14px;align-self:center}
+    .fm.fm-vertical .fm-botao{height:72px;padding:0 34px 0 14px;gap:14px;font-size:30px}
+    .fm.fm-vertical .fm-yt{width:50px;height:50px;border-radius:16px}
+    .fm.fm-vertical .fm-dir{left:48px;top:700px;width:840px;display:flex;flex-direction:column;align-items:center}
+    .fm.fm-vertical .fm-promessa{font-size:34px;align-items:center;text-align:center;margin-bottom:14px}
+    .fm.fm-vertical .fm-slot{width:720px;height:457px}
+    .fm.fm-vertical .fm-slot-topo{height:52px;padding:0 22px;gap:8px}
     .fm.fm-vertical .fm-slot-rot,.fm.fm-vertical .fm-slot-nota{font-size:28px}
-    .fm.fm-vertical .fm-slot-corpo{height:446px}
+    .fm.fm-vertical .fm-slot-corpo{top:52px;height:405px}
     `,
     html: envolver({ x: 0, y: 0, ...p }, corpo),
   };
+}
+
+/* Piso de tempo de tela do cartão pedido pela montagem: `fim: n` estica a
+   última cena até n segundos; ausente usa MIN_JANELA; `fim: 0` desliga. */
+export function fimMinimoDaMontagem(r) {
+  const e = r?.fim;
+  if (e == null) return MIN_JANELA;
+  const t = Number(e);
+  return Number.isFinite(t) ? Math.max(0, t) : MIN_JANELA;
+}
+
+/* true quando a cena livre tem a peça `fim` em qualquer nível (inclusive
+   dentro de grupo/linha/cartao). O compilador usa para não cobrar o cartão
+   como cena comum. */
+export function cenaTemPecaFim(r) {
+  if (!r || r.bloco !== "livre") return false;
+  const tem = (pecas) =>
+    (pecas || []).some((p) => p && (p.tipo === "fim" || (Array.isArray(p.pecas) && tem(p.pecas))));
+  return tem(r.valores?.pecas);
 }

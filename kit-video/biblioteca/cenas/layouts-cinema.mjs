@@ -37,8 +37,8 @@ function slotsPara(layout, formato, qtd) {
   if (layout === "split") {
     return vertical
       ? [
-          { x: 95, y: 280, w: 890 },
-          { x: 95, y: 810, w: 890 },
+          { x: 48, y: 288, w: 840 },
+          { x: 48, y: 808, w: 840 },
         ]
       : [
           { x: 110, y: 265, w: 800 },
@@ -49,9 +49,9 @@ function slotsPara(layout, formato, qtd) {
   if (layout === "trio") {
     return vertical
       ? [
-          { x: 95, y: 290, w: 890 },
-          { x: 95, y: 615, w: 890 },
-          { x: 95, y: 940, w: 890 },
+          { x: 48, y: 288, w: 840 },
+          { x: 48, y: 613, w: 840 },
+          { x: 48, y: 938, w: 840 },
         ]
       : [
           { x: 100, y: 355, w: 540 },
@@ -65,9 +65,9 @@ function slotsPara(layout, formato, qtd) {
       const n = Math.max(1, Math.min(4, qtd));
       const passo = Math.floor(960 / n);
       return Array.from({ length: n }, (_, i) => ({
-        x: 95,
-        y: 280 + i * passo,
-        w: 890,
+        x: 48,
+        y: 288 + i * passo,
+        w: 840,
       }));
     }
     if (qtd === 3) {
@@ -87,7 +87,7 @@ function slotsPara(layout, formato, qtd) {
 
   // palco
   return vertical
-    ? [{ x: "centro", y: 420, w: 880 }]
+    ? [{ x: 48, y: 420, w: 840 }]
     : [{ x: "centro", y: 205, w: 1240 }];
 }
 

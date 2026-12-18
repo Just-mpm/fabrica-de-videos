@@ -17,16 +17,24 @@ import { sugerirMaisProximo } from "../motor/validar.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KIT_DIR = path.resolve(__dirname, "..");
+const FORMATOS = ["16:9", "9:16"];
 
-export function gerarEsqueletoMontagem({ slug, formato = "16:9", mundo = "documentario", titulo = null }) {
-  const slugLimpo = String(slug || "")
+function normalizarSlug(valor) {
+  return String(valor || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+export function gerarEsqueletoMontagem({ slug, formato = "16:9", mundo = "documentario", titulo = null }) {
+  const slugLimpo = normalizarSlug(slug);
   if (!slugLimpo) throw new Error("novo-video: informe um slug válido (ex: meu-video)");
 
-  const fmt = formato === "9:16" ? "9:16" : "16:9";
+  if (!FORMATOS.includes(formato)) {
+    throw new Error(`novo-video: formato "${formato}" inválido — use: ${FORMATOS.join(" ou ")}`);
+  }
+  const fmt = formato;
   const mundosValidos = Object.keys(PRESETS_CINEMA);
   if (!PRESETS_CINEMA[mundo]) {
     const sug = sugerirMaisProximo(mundo, mundosValidos);
@@ -144,7 +152,7 @@ export default {
 
 export function criarNovoVideo({ slug, formato = "16:9", mundo = "documentario", kitDir = KIT_DIR, forcar = false }) {
   const codigo = gerarEsqueletoMontagem({ slug, formato, mundo });
-  const slugLimpo = String(slug).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const slugLimpo = normalizarSlug(slug);
   const montagemPath = path.join(kitDir, "montagem", `${slugLimpo}.mjs`);
   const entregaDir = path.resolve(kitDir, "..", "videos", slugLimpo);
 
@@ -176,10 +184,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
 
   if (!slug) {
-    console.error(`Uso: node ferramentas/novo-video.mjs <slug> [--formato 16:9|9:16] [--mundo ${Object.keys(PRESETS_CINEMA).join("|")}]`);
+    console.error(`Uso: node ferramentas/novo-video.mjs <slug> [--formato 16:9|9:16] [--mundo ${Object.keys(PRESETS_CINEMA).join("|")}] [--forcar]`);
     process.exit(1);
   }
 
-  const res = criarNovoVideo({ slug, formato, mundo, forcar });
-  console.log(`[novo-video] Criado:\n  montagem: ${res.montagemPath}\n  entrega:  ${res.entregaDir}`);
+  try {
+    const res = criarNovoVideo({ slug, formato, mundo, forcar });
+    console.log(`[novo-video] Criado:\n  montagem: ${res.montagemPath}\n  entrega:  ${res.entregaDir}`);
+  } catch (err) {
+    console.error(`[novo-video] ERRO: ${err.message}`);
+    process.exit(1);
+  }
 }

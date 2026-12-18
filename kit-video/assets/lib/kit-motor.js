@@ -407,7 +407,7 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
         linha.style.boxShadow = '0 0 18px ' + cor;
         el.appendChild(linha);
       }
-      tl.set(linha, { scaleX: 0, opacity: 0, rotation: rot, transformOrigin: 'left center' }, 0);
+      gsap.set(linha, { scaleX: 0, opacity: 0, rotation: rot, transformOrigin: 'left center' });
       tl.fromTo(
         linha,
         { scaleX: 0, opacity: 0.95, rotation: rot },
@@ -427,7 +427,11 @@ window.__kitMotor = function kitMotor(S, cfg, extraFn) {
       return;
     }
 
-    const spec = (kinds[kind] || kinds.rise)(el, step);
+    const kindFn = kinds[kind];
+    if (!kindFn) {
+      logKitError('anim', new Error('animação "' + kind + '" não existe no kit-motor — usando "rise"'));
+    }
+    const spec = (kindFn || kinds.rise)(el, step);
     const target = targetsFor(el, kind);
     const from = Object.assign({}, spec.from);
     const to = Object.assign({}, spec.to);

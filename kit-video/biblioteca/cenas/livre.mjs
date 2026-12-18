@@ -22,10 +22,11 @@ export const contrato = {
 const PADRAO = { titulo: 140, texto: 140, tag: 140, nota: 140, numero: 140, regua: 140, figura: null };
 
 /* margem segura por formato: 16:9 tem 1920 de largura, 9:16 tem 1080 */
-const MARGEM = { "16:9": 140, "9:16": 108 };
+const MARGEM = { "16:9": 140, "9:16": 48 };
 const QUADRO = {
   "16:9": { w: 1920, h: 1080, top: 120, bottom: 100, right: 140 },
-  "9:16": { w: 1080, h: 1920, top: 292, bottom: 420, right: 180 },
+  // 9:16 segue a faixa útil que o player não cobre: x 48..888 · y 288..1248
+  "9:16": { w: 1080, h: 1920, top: 288, bottom: 672, right: 192 },
 };
 
 const SEMPRE_ABSOLUTO = new Set(["fundo", "figura", "marcador", "fim"]);
@@ -167,7 +168,7 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
   }
 
   const embrulharConteudo = (inner) =>
-    usarCam ? `<div class="lv-cam" style="position:absolute;inset:0;transform-origin:50% 50%">${htmlAmbiente}${inner}</div>` : `${htmlAmbiente}${inner}`;
+    usarCam ? `<div class="lv-cam" data-layout-allow-overflow style="position:absolute;inset:0;transform-origin:50% 50%">${htmlAmbiente}${inner}</div>` : `${htmlAmbiente}${inner}`;
 
   const usarPilha = layout === "pilha" || pilha === true || (pilha && typeof pilha === "object");
 
@@ -287,14 +288,14 @@ export function montar({ id, dur = 6, valores, formato = "16:9", indiceCena = 0,
           fix: `Ajuste y para dentro da altura útil (0..${H}) ou use layout automático.`,
         }),
       );
-    } else if (formato === "9:16" && yNum != null && p.tipo !== "figura" && (yNum < 120 || yNum > H - 260)) {
+    } else if (formato === "9:16" && yNum != null && p.tipo !== "figura" && (yNum < 288 || yNum > H - 672)) {
       avisos.push(
         criarDiagnostico({
           codigo: "PECA_FORA_SAFE_ZONE",
           onde: id,
           campo: `${p.tipo}.y`,
-          mensagem: `peça "${p.tipo}" com y=${yNum} invade a área de UI/legenda do Shorts 9:16 (recomendado 240..${H - 380})`,
-          fix: `Use layout: "palco" | "pilha" | "split" ou mantenha y entre 240 e ${H - 380}.`,
+          mensagem: `peça "${p.tipo}" com y=${yNum} invade a área de UI/legenda do Shorts 9:16 (recomendado 288..${H - 672})`,
+          fix: `Use layout: "palco" | "pilha" | "split" ou mantenha y entre 288 e ${H - 672}.`,
         }),
       );
     }

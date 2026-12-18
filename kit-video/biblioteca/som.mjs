@@ -42,7 +42,11 @@ export function picoDe(src) {
 /* ganho linear que leva o pico do arquivo até `alvo` dBFS */
 export function ganho(src, alvo = -16) {
   const pico = picoDe(src);
-  if (pico === null) return 0.3;
+  if (pico === null) {
+    throw new Error(
+      `som: não foi possível medir o pico de "${src}" (ffmpeg/volumedetect falhou ou arquivo ausente)`,
+    );
+  }
   return Number(Math.min(2, Math.max(0.02, Math.pow(10, (alvo - pico) / 20))).toFixed(2));
 }
 

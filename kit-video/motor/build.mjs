@@ -2,13 +2,13 @@
 /* ============================================================
    CLI DE BUILD — KIT-VIDEO v3 (`motor/build.mjs`)
    Uso:
-     node motor/build.mjs <montagem.mjs>
-     node motor/build.mjs <montagem.mjs> --mapa
-     node motor/build.mjs <montagem.mjs> --staging
-     node motor/build.mjs <montagem.mjs> --out <dir>
-     node motor/build.mjs <montagem.mjs> --episodio <slug>
-     node motor/build.mjs <montagem.mjs> --render-source <dir>
-     node motor/build.mjs <montagem.mjs> --strict --json [--forcar]
+     node motor/build.mjs [montagem.mjs]
+     node motor/build.mjs [montagem.mjs] --mapa
+     node motor/build.mjs [montagem.mjs] --staging
+     node motor/build.mjs [montagem.mjs] --out <dir>
+     node motor/build.mjs [montagem.mjs] --episodio <slug>
+     node motor/build.mjs [montagem.mjs] --render-source <dir>
+     node motor/build.mjs [montagem.mjs] --strict --json [--forcar]
 
    - `--mapa` / `--dry-run`: dry-run completo (timeline, estações, âncoras,
      rabiscos medidos, plano de trilha e avisos) sem escrever disco.
@@ -83,6 +83,7 @@ export function parseArgs(argv) {
       opts.montagem = a;
     }
   }
+  if (!opts.montagem) opts.montagem = "montagem/demo-livre.mjs";
   return opts;
 }
 
@@ -149,8 +150,9 @@ export function exportarPacoteAutocontido({ kitDir, outDir, compilado, criarMani
     }
   }
 
-  // Fontes referenciadas pelo film.css
+  // Fontes e texturas referenciadas pelo film.css
   copiarRecursivo(path.join(kitDir, "assets", "fonts"), path.join(outDir, "assets", "fonts"));
+  copiarRecursivo(path.join(kitDir, "assets", "texturas"), path.join(outDir, "assets", "texturas"));
 
   // Assets efetivamente usados no HTML/compositions
   const refs = extrairAssetsReferenciados(compilado.indexHtml, compilado.composicoes);
@@ -269,16 +271,12 @@ function imprimirMapa(compilado) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!opts.montagem) {
-    console.error(
-      "Uso: node motor/build.mjs <montagem.mjs> [--mapa] [--staging] [--out <dir>] [--episodio <slug>] [--render-source <dir>] [--strict] [--forcar] [--json]",
-    );
-    process.exit(1);
-  }
 
   const montagemAbs = path.resolve(KIT_DIR, opts.montagem);
   if (!fs.existsSync(montagemAbs)) {
-    console.error(`Montagem não encontrada: ${montagemAbs}`);
+    console.error(
+      `Montagem não encontrada: ${montagemAbs}\nUso: node motor/build.mjs [montagem.mjs] [--mapa] [--staging] [--out <dir>] [--episodio <slug>] [--render-source <dir>] [--strict] [--forcar] [--json]`,
+    );
     process.exit(1);
   }
 

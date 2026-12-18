@@ -1360,17 +1360,17 @@ export function montar({ id, dur, valores = {}, formato = "16:9" }) {
       let conteudoFinal = `${molduraMarkup}\n${interno}`;
       if (est.aparecer) {
         const ap = est.aparecer === "no-foco"
-          ? { anim: "brotar", dur: 0.7 }
+          ? { anim: "rise", dur: 0.7 }
           : typeof est.aparecer === "object"
             ? est.aparecer
-            : { anim: "brotar", dur: 0.7 };
+            : { anim: "rise", dur: 0.7 };
         const atAp = Number.isFinite(ap.at)
           ? Number(ap.at)
           : Math.max(0, +((est._temposCamera?.chegada ?? 0) - 0.12).toFixed(2));
         ciclosVida.push({
           id: c.id,
           at: atAp,
-          anim: ap.anim || "brotar",
+          anim: ap.anim || "rise",
           dur: Number.isFinite(ap.dur) ? Number(ap.dur) : 0.72,
         });
         conteudoFinal = `<div class="cv-est-corpo">${conteudoFinal}</div>`;

@@ -67,8 +67,10 @@ export function aplicarFlagsVerticais(subcmd, flags, vertical) {
   return resultado;
 }
 
-function limparSujeiraHf(dirAlvo, { preservarTmp = false } = {}) {
-  const alvos = preservarTmp ? [] : [".hf-tmp", ".hyperframes"];
+function limparSujeiraHf(dirAlvo, { preservarTmp = false, preservarRelatorios = false } = {}) {
+  const alvos = [];
+  if (!preservarTmp) alvos.push(".hf-tmp");
+  if (!preservarRelatorios) alvos.push(".hyperframes");
   for (const nome of alvos) {
     const p = path.join(dirAlvo, nome);
     if (fs.existsSync(p)) {
@@ -236,7 +238,7 @@ function main() {
   // Limpeza garantida dentro do diretório do kit (preserva .hf-tmp se snapshot --keep sem staging)
   if (ehKitDir) {
     const preservarTmp = !usarStaging && subcmd === "snapshot" && flags.includes("--keep");
-    limparSujeiraHf(dirAlvo, { preservarTmp });
+    limparSujeiraHf(dirAlvo, { preservarTmp, preservarRelatorios: subcmd === "check" || subcmd === "lint" });
   }
   // Se snapshot com --keep em staging, informa onde ficaram os PNGs
   if (usarStaging && subcmd === "snapshot" && flags.includes("--keep")) {

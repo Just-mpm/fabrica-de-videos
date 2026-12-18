@@ -55,8 +55,8 @@ test("layouts automáticos (palco, split, mural, trio) calculam posições e esc
     { tipo: "medidor-cinema", rotulo: "B" },
   ], { formato: "9:16" });
 
-  assert.equal(split9[0].y, 280);
-  assert.equal(split9[1].y, 810);
+  assert.equal(split9[0].y, 288);
+  assert.equal(split9[1].y, 808);
 
   const trio = aplicarLayoutCinema("trio", [
     { tipo: "notificacao-cinema", titulo: "1" },

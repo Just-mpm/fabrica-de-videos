@@ -10,6 +10,6 @@
     "check": "node motor/hf.mjs check",
     "render": "node motor/hf.mjs render",
     "publish": "node motor/hf.mjs publish",
-    "test": "node --test motor/kit-video-2.test.mjs motor/kit-video-3.test.mjs"
+    "test": "node --test motor/kit-video-*.test.mjs"
   }
 }

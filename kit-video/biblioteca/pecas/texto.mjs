@@ -21,7 +21,7 @@ export function montar(p = {}) {
     texto = "",
     tom = "body",
     tamanho = null,
-    cor = null,
+    cor = "var(--ink)",
     destaques = [],
     anim = "words",
     mt = null,
@@ -61,16 +61,26 @@ export function montar(p = {}) {
   if (posX != null && posY != null && html == null) {
     const corpoPx = Number(tamanho ?? TAMANHO[tom]);
     const espEm = espacamento != null ? Number(String(espacamento).replace("em", "")) || 0 : ESPACO[tom];
+    const larguraDeclarada = p.w != null ? Number(p.w) : largura != null ? Number(largura) : null;
+    const larguraTexto = larguraDe(maiusculas ? texto.toUpperCase() : texto, MAPA[tom], corpoPx, espEm);
+    const larguraCaixa = larguraDeclarada ?? Math.ceil(larguraTexto);
+    const quebras = String(texto).split(/\r?\n/).length;
+    const linhasPorLargura =
+      larguraDeclarada != null && larguraDeclarada > 0 && larguraTexto > larguraDeclarada
+        ? Math.ceil(larguraTexto / larguraDeclarada)
+        : 1;
+    const lh = Number(lineHeight ?? LINHA_TOM[tom] ?? 1.2);
     registrarCaixa({
       peca: "texto",
       texto: texto.slice(0, 80),
       x: Number(posX),
       y: Number(posY),
-      w: p.w != null ? Number(p.w) : largura != null ? Number(largura) : null,
+      w: larguraCaixa,
+      h: Math.ceil(corpoPx * lh * quebras * linhasPorLargura),
       tamanho: corpoPx,
-      lh: Number(lineHeight ?? LINHA_TOM[tom] ?? 1.2),
-      linhas: 0,
-      larguraTexto: larguraDe(maiusculas ? texto.toUpperCase() : texto, MAPA[tom], corpoPx, espEm),
+      lh,
+      linhas: quebras > 1 ? quebras : 0,
+      larguraTexto,
       at: typeof p.at === "number" ? p.at : 0,
       at2: typeof p.at2 === "number" ? p.at2 : null,
     });

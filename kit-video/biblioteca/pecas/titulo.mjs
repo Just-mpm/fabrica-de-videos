@@ -46,7 +46,7 @@ export function montar(p = {}) {
   const {
     texto = "",
     tamanho = 88,
-    cor = null,
+    cor = "var(--ink)",
     como = "p",
     glow = false,
     caixa: caixaTexto = "upper",
@@ -139,12 +139,20 @@ export function montar(p = {}) {
     const larguraTexto = Math.max(
       ...medida.map((l) => larguraDe(l.toUpperCase(), "display", tamanhoEfetivo, espEm)),
     );
+    const larguraCaixa = p.w != null ? Number(p.w) : Math.ceil(larguraTexto);
+    const linhasBase = varias ? linhas.length : 1;
+    const linhasPorLargura =
+      p.w != null && Number(p.w) > 0 && larguraTexto > Number(p.w)
+        ? Math.ceil(larguraTexto / Number(p.w))
+        : 1;
+    const alturaTexto = Math.ceil(tamanhoEfetivo * Number(lineHeight ?? 0.92) * linhasBase * linhasPorLargura);
     registrarCaixa({
       peca: "titulo",
       texto: (varias ? linhas.join(" ") : (linhas[0] ?? "")).slice(0, 80),
       x: Number(posX),
       y: Number(posY),
-      w: p.w != null ? Number(p.w) : null,
+      w: larguraCaixa,
+      h: alturaTexto,
       tamanho: tamanhoEfetivo,
       lh: Number(lineHeight ?? 0.92),
       linhas: varias ? linhas.length : 0,

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { fimMinimoDaMontagem as fimMin, cenaTemPecaFim as temPecaFim } from "../biblioteca/pecas/fim.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -450,6 +451,15 @@ export async function auditarMontagem(montagemArg, { dir = KIT_DIR, silencioso =
   const isShort = film.formato === "9:16";
   const erros = [];
   const alertas = [];
+  /* a última cena com peça `fim` é esticada pelo build até o piso do cartão
+     (fimMinimoDaMontagem): o auditor mede a mesma janela para não acusar
+     "peça nunca aparece" ou "cena congelada" no cartão esticado */
+  const fimB = fimMin(film);
+  const dursB = film.cenas.map((c, i) =>
+    i === film.cenas.length - 1 && fimB > 0 && temPecaFim(c) && Number(c.dur || 0) > 0 && Number(c.dur || 0) < fimB
+      ? fimB
+      : Number(c.dur || 0),
+  );
 
   const posesUsadas = new Map();
   let cenasComFigura = 0;
@@ -463,7 +473,7 @@ export async function auditarMontagem(montagemArg, { dir = KIT_DIR, silencioso =
     const bloco = cena.bloco || "livre";
     const cid = cena.id || `c${String(idx + 1).padStart(2, "0")}-${bloco}`;
     idsCenas.add(cid);
-    const dur = Number(cena.dur || 0);
+    const dur = dursB[idx];
     const v = cena.valores || {};
 
     if (dur <= 0) {
@@ -590,7 +600,7 @@ export async function auditarMontagem(montagemArg, { dir = KIT_DIR, silencioso =
 
   // 3. Saude sonora
   const temAudio = Array.isArray(film.audio) && film.audio.length > 0;
-  if (!temAudio && !/exemplo/i.test(path.basename(abs))) {
+  if (!temAudio) {
     alertas.push(`Montagem sem trilha/narração em "audio".`);
   }
   const dirSfx = path.resolve(KIT_DIR, "assets", "sfx");
@@ -672,10 +682,16 @@ async function gerarPrancha(montagemArg, prefixoOut = "work/prancha", { dir = KI
   }
 
   const isShort = film.formato === "9:16";
+  const fimP = fimMin(film);
+  const dursP = film.cenas.map((c, i) =>
+    i === film.cenas.length - 1 && fimP > 0 && temPecaFim(c) && Number(c.dur || 0) > 0 && Number(c.dur || 0) < fimP
+      ? fimP
+      : Number(c.dur || 0),
+  );
   const pontos = [];
   let cursor = 0;
   film.cenas.forEach((cena, idx) => {
-    const dur = Number(cena.dur || 0);
+    const dur = dursP[idx];
     if (dur <= 0) return;
     const cid = cena.id || `c${String(idx + 1).padStart(2, "0")}-${cena.bloco || "livre"}`;
     const inicio = +(cursor + Math.min(0.18, dur * 0.15)).toFixed(2);
